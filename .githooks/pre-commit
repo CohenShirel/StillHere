@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs before every commit (enabled by tools/setup-dev.sh: git config core.hooksPath .githooks).
+# Same gate as "make check": formatting, build with -Werror, unit tests. Takes a few seconds.
+# Bypassing with --no-verify is not allowed in this project.
+
+# Only docs changed? Skip the build - nothing to compile.
+if ! git diff --cached --name-only | grep -qE '\.(c|h)$|(^|/)Makefile$|\.mk$'; then
+    exit 0
+fi
+
+echo "pre-commit: make check ..."
+if ! make --no-print-directory check >/tmp/stillhere-precommit.log 2>&1; then
+    cat /tmp/stillhere-precommit.log
+    echo
+    echo "pre-commit: FAILED - fix the errors above (make format fixes formatting)."
+    exit 1
+fi
+echo "pre-commit: ok"

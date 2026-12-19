@@ -1,0 +1,19 @@
+#!/bin/sh
+# Checks the commit message format: Conventional Commits (conventionalcommits.org)
+#   <type>(<scope>): <summary>     e.g.  feat(camera): read EEPROM with I2C_RDWR
+first_line=$(head -n1 "$1")
+
+# Messages git writes itself are fine.
+case "$first_line" in
+    Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+
+types='feat|fix|test|docs|refactor|perf|build|ci|chore|style|revert'
+if [ "${#first_line}" -gt 72 ] || ! echo "$first_line" | grep -qE "^($types)(\([a-z0-9-]+\))?!?: [^ ].*[^.]$"; then
+    echo "commit-msg: bad first line:"
+    echo "    $first_line"
+    echo "expected:  <type>(<scope>): <summary>   (max 72 chars, no period at the end)"
+    echo "types:     ${types}"
+    echo "example:   feat(camera): read EEPROM with I2C_RDWR"
+    exit 1
+fi

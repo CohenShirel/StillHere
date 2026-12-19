@@ -1,0 +1,76 @@
+# Runs on every pull request to main (and on pushes to main).
+# A PR is merged only when all four jobs are green.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: format + cppcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # clang-format pinned to the VM's version. cppcheck: CI's version is the reference -
+      # if the VM's newer cppcheck warns about something extra, fix it anyway.
+      - name: Install tools
+        run: |
+          pipx install clang-format==20.1.8
+          sudo apt-get update -q && sudo apt-get install -y -q cppcheck
+      - run: make format-check
+      - run: make cppcheck
+
+  build-test:
+    name: build (-Werror) + unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: make host
+      - run: make test
+
+  sanitizers:
+    name: ASan/UBSan + TSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # TSan fails to start on kernels with high mmap randomization (GitHub runners have it).
+      - name: Lower ASLR entropy for TSan
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - run: make asan
+      - run: make tsan
+
+  cross-arm64:
+    name: cross-build for the Pi (aarch64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install aarch64 toolchain
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-aarch64-linux-gnu autoconf-archive autoconf automake libtool pkg-config
+      - name: Cache libgpiod v1 (arm64)
+        id: gpiod
+        uses: actions/cache@v4
+        with:
+          path: ~/gpiod-arm64
+          key: libgpiod-v1.6.x-arm64-${{ hashFiles('tools/ci/build-libgpiod-arm64.sh') }}
+      - name: Build libgpiod v1 for arm64
+        if: steps.gpiod.outputs.cache-hit != 'true'
+        run: tools/ci/build-libgpiod-arm64.sh ~/gpiod-arm64
+      - name: make pi
+        run: >
+          make pi
+          CROSS_COMPILE=aarch64-linux-gnu-
+          EXTRA_CFLAGS=-I$HOME/gpiod-arm64/include
+          EXTRA_LDFLAGS=-L$HOME/gpiod-arm64/lib
