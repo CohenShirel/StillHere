@@ -1,0 +1,37 @@
+# Build outputs
+build/
+*.o
+*.d
+/stillhere
+/stillhere-host
+/stillhere-pi
+/supervisor
+/supervisor-host
+/supervisor-pi
+tests/*_test
+
+# Simulation / debug output
+*.ppm
+*.log
+*.csv
+!tests/data/*.csv
+!tests/results/*.csv
+
+# Recordings can be large: keep only small samples in git
+recordings/*.bin
+!recordings/sample_*.bin
+
+# Secrets: never commit real Wi-Fi / SSH files
+board/**/wpa_supplicant.conf
+board/**/authorized_keys
+
+# Editors / OS
+.vscode/
+*.swp
+.DS_Store
+
+# Local, per-machine
+config.mk
+compile_commands.json
+.cache/
+docs/hw/pdf/

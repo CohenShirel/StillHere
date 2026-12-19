@@ -1,0 +1,22 @@
+# StillHere C style: K&R with 4 spaces, 100 columns.
+# Pinned tool version: clang-format 20.1.8 (pip) - same on the VM and in CI, so the check never disagrees.
+BasedOnStyle: LLVM
+Language: Cpp
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+BreakBeforeBraces: Linux            # K&R: function braces on their own line, everything else on the same line
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+IndentCaseLabels: false
+PointerAlignment: Right             # uint16_t *data, like the kernel and the course slides
+AlignConsecutiveMacros: Consecutive
+AlignTrailingComments: true
+SortIncludes: Never                 # include order sometimes matters in system headers - keep it as written
+SpaceBeforeParens: ControlStatements
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
