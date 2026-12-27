@@ -5,9 +5,10 @@
 
 #include "unity.h"
 
-#define WHITE        0xFFFFu
-#define RED_BITS(p)  ((p) >> 11)
-#define BLUE_BITS(p) ((p) & 0x1Fu)
+#define WHITE         0xFFFFu
+#define RED_BITS(p)   ((p) >> 11)
+#define GREEN_BITS(p) (((p) >> 5) & 0x3Fu)
+#define BLUE_BITS(p)  ((p) & 0x1Fu)
 
 /* Where the heat map puts camera pixel (row, col): 7x7 squares, 8 pixels from the left edge. */
 #define MAP_X(col) (8 + (col) * 7)
@@ -79,6 +80,23 @@ static void test_hot_pixel_is_redder_than_cold_pixel(void)
     TEST_ASSERT_LESS_THAN(BLUE_BITS(cold), BLUE_BITS(hot));
 }
 
+/* Exactly the middle of the colour range once overflowed the green bits into red. */
+static void test_middle_of_the_range_is_green(void)
+{
+    static frame_t frame;
+    detection_t nobody = {0};
+    room_state_t state = {.mode = MODE_EMPTY};
+    uint16_t middle;
+
+    for (int row = 0; row < FRAME_ROWS; row++) {
+        for (int col = 0; col < FRAME_COLS; col++)
+            frame.t[row][col] = 26.0f;
+    }
+    gfx_draw_heatmap(&screen, &frame, &nobody, &state);
+    middle = screen.px[MAP_Y(3)][MAP_X(3)];
+    TEST_ASSERT_GREATER_THAN(2 * RED_BITS(middle), GREEN_BITS(middle));
+}
+
 /* FR-04: a box is drawn around every blob. */
 static void test_box_is_drawn_around_a_blob(void)
 {
@@ -98,6 +116,7 @@ int main(void)
     RUN_TEST(test_status_background_has_three_colours);
     RUN_TEST(test_status_screen_has_text);
     RUN_TEST(test_hot_pixel_is_redder_than_cold_pixel);
+    RUN_TEST(test_middle_of_the_range_is_green);
     RUN_TEST(test_box_is_drawn_around_a_blob);
     return UNITY_END();
 }

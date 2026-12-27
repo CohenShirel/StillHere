@@ -153,7 +153,8 @@ static uint16_t temp_to_color(float temp_c)
         level = 1.0f;
     red = (int)(level * 255.0f);
     blue = 255 - red;
-    green = level < 0.5f ? 2 * red : 2 * blue;
+    /* Twice the smaller one, so green peaks at 254 in the middle and never passes 255. */
+    green = 2 * (red < blue ? red : blue);
     return RGB565(red, green, blue);
 }
 
