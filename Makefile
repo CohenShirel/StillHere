@@ -152,10 +152,12 @@ test: $(call TESTS,test)
 asan: $(call TESTS,asan)
 	$(call run_tests,$(call TESTS,asan),asan)
 
-# The app also runs under TSan once it exists: 10 s in sim mode, 4 threads talking to each other.
+# The app also runs under TSan: 20 s on the PC with KEY1 (a full calibration), KEY2 and the PIR
+# typed in, so all four threads talk to each other.
+TSAN_KEYS := (sleep 1; echo 1; sleep 15; echo 2; echo p; sleep 1; echo o)
 tsan: $(call TESTS,tsan)
 	$(call run_tests,$(call TESTS,tsan),tsan)
-	@$(if $(HAVE_APP),$(MAKE) --no-print-directory build/tsan-app/stillhere && build/tsan-app/stillhere --sim --run-for 10,true)
+	@$(if $(HAVE_APP),$(MAKE) --no-print-directory build/tsan-app/stillhere && $(TSAN_KEYS) | build/tsan-app/stillhere --run-for 20,true)
 
 build/tsan-app/stillhere: $(call objs,tsan-app,$(HOST_APP_SRC))
 	$(HOST_CC) $(SAN_TSAN) -o $@ $^ $(LDLIBS_COMMON)
