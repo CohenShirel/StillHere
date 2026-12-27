@@ -14,6 +14,7 @@
 
 /* Control register bits 9:7 = 0b101: a new subpage every 62.5 ms, a full image every 125 ms.
  * Measured: 8 Hz gives 3.92 images per second, below the 4 that NFR-04 asks for. */
+#define DEFAULT_BUS      "/dev/i2c-1"
 #define MLX_REFRESH_16HZ 0x05
 #define MLX_CHESS_MODE   1
 
@@ -128,7 +129,7 @@ static int skip_first_image(void)
 
 int camera_open(const char *path)
 {
-    int rc = mlx_i2c_open(path);
+    int rc = mlx_i2c_open(path != NULL ? path : DEFAULT_BUS);
 
     if (rc < 0)
         return rc;

@@ -5,8 +5,8 @@
 
 #include "stillhere.h"
 
-/* path is the I2C bus on the Pi ("/dev/i2c-1"). On the PC it is a recording to replay,
- * or NULL for generated frames. Returns 0 or a negative errno. */
+/* path is the I2C bus on the Pi (NULL: "/dev/i2c-1"). On the PC it is a recording to
+ * replay, or NULL for generated frames. Returns 0 or a negative errno. */
 int camera_open(const char *path);
 
 /* Blocks until a new frame is ready or timeout_ms passes.
