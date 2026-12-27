@@ -1,4 +1,4 @@
-/* Simulated LEDs for the PC: prints the colour. */
+/* Simulated LEDs for the PC: prints the colour whenever it changes. */
 #include "leds.h"
 
 #include <stdio.h>
@@ -16,8 +16,13 @@ int leds_set(led_color_t color)
         [LED_GREEN] = "GREEN",
     };
 
-    printf("led: %s\n", names[color]);
-    fflush(stdout);
+    static int shown = -1;
+
+    if ((int)color != shown) {
+        printf("led: %s\n", names[color]);
+        fflush(stdout);
+        shown = (int)color;
+    }
     return 0;
 }
 
