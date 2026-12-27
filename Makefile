@@ -119,12 +119,12 @@ build/pi/mlxdump: $(call objs,pi,tools/mlxdump.c src/hal/pi/camera.c src/hal/pi/
 	$(PI_CC) -o $@ $^ $(LDLIBS_COMMON) $(EXTRA_LDFLAGS)
 
 # ---- unit tests (Unity) -----------------------------------------------------
-# Every tests/unit/test_X.c is its own program, linked with the objects of src/core/ (pure logic, no
-# hardware) and Unity. Objects live per flavor (test / asan / tsan) so each gets its own flags, and
+# Every tests/unit/test_X.c is its own program, linked with the objects of src/core/ and src/gfx/
+# (pure logic, no hardware) and Unity. Objects live per flavor (test / asan / tsan) so each gets its own flags, and
 # -MMD gives every object its own .d file - so changing a header rebuilds exactly what uses it.
 # $(1) = flavor, $(2) = extra flags
 define test_rules
-build/$(1)/tests/%: build/$(1)/obj/tests/unit/%.o $(call objs,$(1),$(CORE_SRC)) build/$(1)/unity.o
+build/$(1)/tests/%: build/$(1)/obj/tests/unit/%.o $(call objs,$(1),$(CORE_SRC) $(GFX_SRC)) build/$(1)/unity.o
 	@mkdir -p $$(dir $$@)
 	$(HOST_CC) $(2) -o $$@ $$^ $(LDLIBS_COMMON)
 build/$(1)/obj/%.o: %.c
