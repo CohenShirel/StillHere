@@ -7,7 +7,8 @@
 #include <time.h>
 #include <unistd.h>
 
-/* '1' = KEY1, '2' = KEY2, 'p' = the PIR output goes high, 'o' = it goes low. */
+/* '1' = KEY1, '2' = KEY2, 'p' = the PIR output goes high, 'o' = it goes low.
+ * 'x' hangs the calling thread for ever: a stuck thread for the supervisor test. */
 
 static bool stdin_closed;
 
@@ -32,6 +33,9 @@ static bool to_event(char c, event_t *out)
     case 'o':
         *out = EVENT_PIR_OFF;
         return true;
+    case 'x':
+        for (;;)
+            pause();
     default:
         return false; /* the newline after every key, or a typo */
     }
