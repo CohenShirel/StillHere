@@ -72,6 +72,7 @@ typedef struct {
 static pthread_t threads[THREAD_COUNT];
 static int started;
 static const char *camera_path;
+static const char *calib_path;
 static atomic_bool stop_requested;
 static atomic_uint progress[THREAD_COUNT];
 
@@ -222,6 +223,25 @@ static void apply_event(event_t event, state_inputs_t *in)
     }
 }
 
+/* If the file cannot be written the new background still works, until the power goes. */
+static void save_background(void)
+{
+    int rc = calib_save(calib_path, &decision.background);
+
+    if (rc < 0)
+        fprintf(stderr, "calib: cannot save %s: %s\n", calib_path, strerror(-rc));
+}
+
+/* A missing file is the normal first start: the screen will ask for KEY1. */
+static void load_background(void)
+{
+    int rc = calib_load(calib_path, &decision.background);
+
+    decision.has_background = rc == 0;
+    if (rc < 0 && rc != -ENOENT)
+        fprintf(stderr, "calib: cannot use %s: %s\n", calib_path, strerror(-rc));
+}
+
 /* A new frame is either one more frame for the background that is being learned, or a
  * frame to look for people in. */
 static void process_frame(state_inputs_t *in)
@@ -240,6 +260,7 @@ static void process_frame(state_inputs_t *in)
         decision.has_background = true;
         decision.filter = (count_filter_t){0};
         in->background_learned = true;
+        save_background();
     }
 }
 
@@ -382,7 +403,7 @@ static int init_shared(void)
     return -rc;
 }
 
-int threads_start(const char *path, uint64_t warmup_left_ms)
+int threads_start(const char *camera, const char *calib, uint64_t warmup_left_ms)
 {
     static void *(*const bodies[THREAD_COUNT])(void *) = {
         [THREAD_CAMERA] = camera_thread,
@@ -396,7 +417,9 @@ int threads_start(const char *path, uint64_t warmup_left_ms)
         rc = init_shared();
     if (rc < 0)
         return rc;
-    camera_path = path;
+    camera_path = camera;
+    calib_path = calib;
+    load_background();
     state_init(&decision.state, now_ms(), warmup_left_ms);
     for (started = 0; started < THREAD_COUNT; started++) {
         rc = pthread_create(&threads[started], NULL, bodies[started], NULL);
