@@ -29,9 +29,10 @@
 #define POLL_SLEEP_MS 5
 
 #define SUBPAGES_PER_IMAGE 2
-/* After power-on the camera still measures at its default 2 Hz: one subpage takes 500 ms. */
-/* Two subpages take 125 ms. Kept well under the supervisor's 3 s of patience: while this
- * wait runs, the camera thread's progress counter stands still. */
+/* After power-on the camera still measures at its default 2 Hz, and the new rate starts only
+ * after the subpage in progress (datasheet 12.2.1): up to 500 ms, then 63 ms for the second.
+ * Kept well under the supervisor's 3 s of patience, because the camera thread's progress
+ * counter stands still during this wait. */
 #define FIRST_IMAGE_TIMEOUT_MS 1000
 
 #define PIXELS (FRAME_ROWS * FRAME_COLS)
