@@ -53,6 +53,35 @@ static void test_no_saved_calibration_asks_for_key1(void)
     TEST_ASSERT_EQUAL(MODE_PRESS_KEY1, step_at(0));
 }
 
+/* EMPTY is only for a quiet room, so the end of the warm-up goes straight to what is seen. */
+static void test_warm_up_ending_with_a_person_shows_the_count(void)
+{
+    state_init(&st, 0, 5000);
+    in.people = 1;
+    in.pir_active = true;
+    TEST_ASSERT_EQUAL(MODE_WARMING_UP, step_at(4999));
+    TEST_ASSERT_EQUAL(MODE_PEOPLE, step_at(5000));
+    TEST_ASSERT_EQUAL(1, st.shown.people);
+}
+
+static void test_warm_up_without_a_calibration_asks_for_key1(void)
+{
+    state_init(&st, 0, 5000);
+    in.has_background = false;
+    in.pir_active = true;
+    TEST_ASSERT_EQUAL(MODE_PRESS_KEY1, step_at(5000));
+}
+
+/* FR-01 on the first boot: there is no calibration yet and KEY1 starts one. */
+static void test_key1_on_the_press_key1_screen_starts_calibration(void)
+{
+    in.has_background = false;
+    step_at(0);
+    press_key1_at(1000);
+    TEST_ASSERT_EQUAL(MODE_CALIBRATING, st.shown.mode);
+    TEST_ASSERT_EQUAL(10, st.shown.countdown_s);
+}
+
 static void test_key1_is_ignored_while_warming_up(void)
 {
     state_init(&st, 0, 5000);
@@ -104,6 +133,17 @@ static void test_learned_background_ends_calibration_in_empty(void)
     TEST_ASSERT_EQUAL(MODE_EMPTY, step_at(15000));
 }
 
+/* Whoever pressed KEY1 may still be moving when the background is ready. */
+static void test_calibration_ending_with_pir_active_shows_motion(void)
+{
+    step_at(0);
+    press_key1_at(1000);
+    step_at(11000);
+    in.background_learned = true;
+    in.pir_active = true;
+    TEST_ASSERT_EQUAL(MODE_MOTION, step_at(15000));
+}
+
 static void test_camera_count_is_shown(void)
 {
     step_at(0);
@@ -126,6 +166,15 @@ static void test_pir_alone_shows_motion(void)
     step_at(0);
     detect_at(100, 0, true);
     TEST_ASSERT_EQUAL(MODE_MOTION, st.shown.mode);
+}
+
+/* Only the camera counts, so its number wins when both sensors detect. */
+static void test_person_seen_by_both_sensors_shows_the_count(void)
+{
+    step_at(0);
+    detect_at(100, 1, true);
+    TEST_ASSERT_EQUAL(MODE_PEOPLE, st.shown.mode);
+    TEST_ASSERT_EQUAL(1, st.shown.people);
 }
 
 static void test_count_gone_but_pir_active_shows_motion(void)
@@ -218,6 +267,17 @@ static void test_camera_back_warms_up_again_then_empty(void)
     TEST_ASSERT_EQUAL(MODE_EMPTY, step_at(5000 + STATE_WARMUP_MS));
 }
 
+static void test_camera_back_without_a_calibration_asks_for_key1(void)
+{
+    in.has_background = false;
+    step_at(0);
+    in.camera_ok = false;
+    step_at(1000);
+    in.camera_ok = true;
+    step_at(5000);
+    TEST_ASSERT_EQUAL(MODE_PRESS_KEY1, step_at(5000 + STATE_WARMUP_MS));
+}
+
 /* PDR slide 3: the LED colour of every mode. */
 static void test_led_colours(void)
 {
@@ -235,14 +295,19 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_starts_in_warming_up_until_the_time_passes);
     RUN_TEST(test_no_saved_calibration_asks_for_key1);
+    RUN_TEST(test_warm_up_ending_with_a_person_shows_the_count);
+    RUN_TEST(test_warm_up_without_a_calibration_asks_for_key1);
+    RUN_TEST(test_key1_on_the_press_key1_screen_starts_calibration);
     RUN_TEST(test_key1_is_ignored_while_warming_up);
     RUN_TEST(test_key1_starts_a_10_second_countdown);
     RUN_TEST(test_background_is_wanted_after_the_countdown);
     RUN_TEST(test_key1_during_calibration_restarts_the_countdown);
     RUN_TEST(test_learned_background_ends_calibration_in_empty);
+    RUN_TEST(test_calibration_ending_with_pir_active_shows_motion);
     RUN_TEST(test_camera_count_is_shown);
     RUN_TEST(test_more_than_three_is_many);
     RUN_TEST(test_pir_alone_shows_motion);
+    RUN_TEST(test_person_seen_by_both_sensors_shows_the_count);
     RUN_TEST(test_count_gone_but_pir_active_shows_motion);
     RUN_TEST(test_a_lower_count_is_shown_at_once);
     RUN_TEST(test_last_count_is_held_for_30_seconds);
@@ -253,6 +318,7 @@ int main(void)
     RUN_TEST(test_key1_while_detecting_starts_a_new_calibration);
     RUN_TEST(test_camera_failure_shows_sensor_error_from_any_mode);
     RUN_TEST(test_camera_back_warms_up_again_then_empty);
+    RUN_TEST(test_camera_back_without_a_calibration_asks_for_key1);
     RUN_TEST(test_led_colours);
     return UNITY_END();
 }

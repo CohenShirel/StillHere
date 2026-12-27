@@ -24,31 +24,10 @@ static void start_calibration(state_t *st, uint64_t now_ms)
     st->shown.countdown_s = STATE_COUNTDOWN_MS / 1000;
 }
 
-static void step_warming_up(state_t *st, const state_inputs_t *in, uint64_t now_ms)
-{
-    if (now_ms >= st->warm_until_ms)
-        show(st, in->has_background ? MODE_EMPTY : MODE_PRESS_KEY1);
-}
-
-static void step_calibrating(state_t *st, const state_inputs_t *in, uint64_t now_ms)
-{
-    uint64_t elapsed_ms = now_ms - st->calib_start_ms;
-
-    if (in->key1_pressed) {
-        start_calibration(st, now_ms);
-    } else if (in->background_learned) {
-        show(st, MODE_EMPTY);
-    } else if (elapsed_ms >= STATE_COUNTDOWN_MS) {
-        st->shown.countdown_s = 0;
-    } else {
-        /* Rounded up, so the screen shows 10 for the whole first second and never 0 early. */
-        st->shown.countdown_s = (int)((STATE_COUNTDOWN_MS - elapsed_ms + 999) / 1000);
-    }
-}
-
 /* EMPTY, MOTION and PEOPLE. The camera's count wins; the PIR alone means MOTION (FR-05);
  * with both quiet the last indication stays until the hold time has passed (FR-06, FR-07).
- * Any detection moves last_detect_ms, which is all that "restarts the timer" means (FR-08). */
+ * Any detection moves last_detect_ms, which is all that "restarts the timer" means (FR-08).
+ * The warm-up and the calibration also end here, so EMPTY is never shown over a detection. */
 static void step_detecting(state_t *st, const state_inputs_t *in, uint64_t now_ms)
 {
     if (in->key1_pressed) {
@@ -62,6 +41,35 @@ static void step_detecting(state_t *st, const state_inputs_t *in, uint64_t now_m
         st->last_detect_ms = now_ms;
     } else if (st->shown.mode != MODE_EMPTY && now_ms - st->last_detect_ms >= STATE_HOLD_MS) {
         show(st, MODE_EMPTY);
+    }
+}
+
+static void step_warming_up(state_t *st, const state_inputs_t *in, uint64_t now_ms)
+{
+    if (now_ms < st->warm_until_ms)
+        return;
+    if (!in->has_background) {
+        show(st, MODE_PRESS_KEY1);
+        return;
+    }
+    show(st, MODE_EMPTY);
+    step_detecting(st, in, now_ms);
+}
+
+static void step_calibrating(state_t *st, const state_inputs_t *in, uint64_t now_ms)
+{
+    uint64_t elapsed_ms = now_ms - st->calib_start_ms;
+
+    if (in->key1_pressed) {
+        start_calibration(st, now_ms);
+    } else if (in->background_learned) {
+        show(st, MODE_EMPTY);
+        step_detecting(st, in, now_ms);
+    } else if (elapsed_ms >= STATE_COUNTDOWN_MS) {
+        st->shown.countdown_s = 0;
+    } else {
+        /* Rounded up, so the screen shows 10 for the whole first second and never 0 early. */
+        st->shown.countdown_s = (int)((STATE_COUNTDOWN_MS - elapsed_ms + 999) / 1000);
     }
 }
 
