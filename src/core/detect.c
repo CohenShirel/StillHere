@@ -2,7 +2,6 @@
 #include "detect.h"
 
 #include <stdbool.h>
-#include <stdlib.h>
 
 #define PIXELS (FRAME_ROWS * FRAME_COLS)
 
@@ -16,22 +15,23 @@
 /* About half a second at 7.8 frames per second. */
 #define STABLE_FRAMES 4
 
-static int compare_floats(const void *a, const void *b)
-{
-    float x = *(const float *)a, y = *(const float *)b;
-
-    return (x > y) - (x < y);
-}
-
 /* The middle value. People cover a minority of the pixels, so the median of
- * (frame - background) is how much the whole room warmed or cooled since calibration. */
+ * (frame - background) is how much the whole room warmed or cooled since calibration.
+ * A plain insertion sort on a copy: glibc's qsort calls malloc for an array this size,
+ * and nothing here may allocate once the app runs. */
 static float median(const float *values)
 {
     float sorted[PIXELS];
 
-    for (int i = 0; i < PIXELS; i++)
-        sorted[i] = values[i];
-    qsort(sorted, PIXELS, sizeof sorted[0], compare_floats);
+    for (int i = 0; i < PIXELS; i++) {
+        int at = i;
+
+        while (at > 0 && sorted[at - 1] > values[i]) {
+            sorted[at] = sorted[at - 1];
+            at--;
+        }
+        sorted[at] = values[i];
+    }
     return sorted[PIXELS / 2];
 }
 
