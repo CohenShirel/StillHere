@@ -30,7 +30,9 @@
 
 #define SUBPAGES_PER_IMAGE 2
 /* After power-on the camera still measures at its default 2 Hz: one subpage takes 500 ms. */
-#define FIRST_IMAGE_TIMEOUT_MS 2000
+/* Two subpages take 125 ms. Kept well under the supervisor's 3 s of patience: while this
+ * wait runs, the camera thread's progress counter stands still. */
+#define FIRST_IMAGE_TIMEOUT_MS 1000
 
 #define PIXELS (FRAME_ROWS * FRAME_COLS)
 
