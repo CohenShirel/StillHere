@@ -8,6 +8,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "log.h"
 #include "state.h"
 #include "threads.h"
 
@@ -17,8 +18,9 @@
 typedef struct {
     const char *replay_path; /* PC build: a recording to use as the camera */
     const char *calib_path;
-    int run_for_s;    /* 0: run until a signal */
-    int heartbeat_fd; /* -1: no supervisor */
+    const char *log_path; /* NULL: no per-frame log */
+    int run_for_s;        /* 0: run until a signal */
+    int heartbeat_fd;     /* -1: no supervisor */
 } options_t;
 
 static int parse_number(const char *text, int *out)
@@ -35,11 +37,9 @@ static int parse_number(const char *text, int *out)
 static int parse_options(int argc, char **argv, options_t *opt)
 {
     static const struct option long_options[] = {
-        {"replay", required_argument, NULL, 'r'},
-        {"calib", required_argument, NULL, 'c'},
-        {"run-for", required_argument, NULL, 't'},
-        {"heartbeat-fd", required_argument, NULL, 'b'},
-        {0},
+        {"replay", required_argument, NULL, 'r'},       {"calib", required_argument, NULL, 'c'},
+        {"log", required_argument, NULL, 'l'},          {"run-for", required_argument, NULL, 't'},
+        {"heartbeat-fd", required_argument, NULL, 'b'}, {0},
     };
     int rc = 0;
     int c;
@@ -50,6 +50,8 @@ static int parse_options(int argc, char **argv, options_t *opt)
             opt->replay_path = optarg;
         else if (c == 'c')
             opt->calib_path = optarg;
+        else if (c == 'l')
+            opt->log_path = optarg;
         else if (c == 't')
             rc = parse_number(optarg, &opt->run_for_s);
         else if (c == 'b')
@@ -58,7 +60,7 @@ static int parse_options(int argc, char **argv, options_t *opt)
             rc = -EINVAL;
     }
     if (rc < 0 || optind < argc) {
-        fprintf(stderr, "usage: stillhere [--replay <file>] [--calib <file>]"
+        fprintf(stderr, "usage: stillhere [--replay <file>] [--calib <file>] [--log <file>]"
                         " [--run-for <seconds>] [--heartbeat-fd <fd>]\n");
         return -EINVAL;
     }
@@ -138,9 +140,14 @@ int main(int argc, char **argv)
     /* A supervisor that died must show up as EPIPE from write(), not kill us. */
     signal(SIGPIPE, SIG_IGN);
 
+    if (opt.log_path != NULL && log_open(opt.log_path) < 0) {
+        fprintf(stderr, "main: cannot open the log file %s\n", opt.log_path);
+        return EXIT_FAILURE;
+    }
     if (threads_start(opt.replay_path, opt.calib_path, warmup_left_ms()) < 0)
         return EXIT_FAILURE;
     rc = run(&opt, &stop_signals);
     threads_stop();
+    log_close();
     return rc == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

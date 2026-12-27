@@ -157,7 +157,7 @@ asan: $(call TESTS,asan)
 TSAN_KEYS := (sleep 1; echo 1; sleep 15; echo 2; echo p; sleep 1; echo o)
 tsan: $(call TESTS,tsan)
 	$(call run_tests,$(call TESTS,tsan),tsan)
-	@$(if $(HAVE_APP),$(MAKE) --no-print-directory build/tsan-app/stillhere && $(TSAN_KEYS) | build/tsan-app/stillhere --calib build/tsan-app/calib.bin --run-for 20,true)
+	@$(if $(HAVE_APP),$(MAKE) --no-print-directory build/tsan-app/stillhere && $(TSAN_KEYS) | build/tsan-app/stillhere --calib build/tsan-app/calib.bin --log build/tsan-app/log.csv --run-for 20,true)
 
 build/tsan-app/stillhere: $(call objs,tsan-app,$(HOST_APP_SRC))
 	$(HOST_CC) $(SAN_TSAN) -o $@ $^ $(LDLIBS_COMMON)

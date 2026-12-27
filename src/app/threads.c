@@ -16,6 +16,7 @@
 #include "gfx.h"
 #include "input.h"
 #include "leds.h"
+#include "log.h"
 #include "state.h"
 
 #define EVENT_QUEUE_SIZE 8
@@ -277,6 +278,7 @@ static void *decision_thread(void *arg)
 {
     (void)arg;
     while (!atomic_load(&stop_requested)) {
+        room_mode_t mode_before = decision.state.shown.mode;
         state_inputs_t in = {0};
         work_t work;
         uint64_t now;
@@ -295,6 +297,10 @@ static void *decision_thread(void *arg)
         state_step(&decision.state, &in, now);
         decision.view.state = decision.state.shown;
         publish_view();
+        /* Every frame, and also a change that came without one (a dead camera sends none). */
+        if (work.new_frame || decision.state.shown.mode != mode_before)
+            log_frame(now, decision.view.frame.seq, decision.view.people.count, in.pir_active,
+                      &decision.state.shown);
     }
     return NULL;
 }
