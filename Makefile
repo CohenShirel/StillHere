@@ -178,7 +178,8 @@ format-check:
 
 cppcheck:
 	cppcheck --quiet --error-exitcode=1 --std=c11 --enable=warning,style,performance,portability \
-	         --inline-suppr --suppress=missingIncludeSystem -D__linux__ -Iinclude \
+	         --inline-suppr --suppress=missingIncludeSystem --check-level=exhaustive \
+	         -D__linux__ -Iinclude \
 	         $(if $(OUR_C),src tests/unit,--version)
 
 check:
