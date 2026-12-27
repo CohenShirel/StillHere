@@ -218,6 +218,8 @@ int main(int argc, char **argv)
     /* No SA_RESTART: a signal must interrupt poll() so the loop sees the flag at once. */
     sigaction(SIGTERM, &on_stop, NULL);
     sigaction(SIGINT, &on_stop, NULL);
+    /* A closed ssh session sends SIGHUP. Dying on it would leave the watchdog armed. */
+    sigaction(SIGHUP, &on_stop, NULL);
     run(&argv[first], argc - first);
     watchdog_close();
     return 0;
