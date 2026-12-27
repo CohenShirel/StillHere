@@ -1,0 +1,47 @@
+#!/bin/sh
+#
+# Starts the StillHere supervisor, which starts and watches the app.
+#
+
+DAEMON=/usr/bin/stillhere-supervisor
+APP=/usr/bin/stillhere
+PIDFILE=/var/run/stillhere.pid
+WATCHDOG=/dev/watchdog
+DATA_DIR=/root/stillhere
+
+start() {
+	printf 'Starting stillhere: '
+	mkdir -p "$DATA_DIR"
+	start-stop-daemon -S -q -b -m -p "$PIDFILE" -x "$DAEMON" -- \
+		--watchdog "$WATCHDOG" "$APP"
+	[ $? = 0 ] && echo "OK" || echo "FAIL"
+}
+
+# The supervisor stops the app and disarms the watchdog before it exits, so this waits
+# for it: a new start (or a deploy) must not find the old one still running.
+stop() {
+	printf 'Stopping stillhere: '
+	start-stop-daemon -K -q -p "$PIDFILE"
+	status=$?
+	tries=0
+	while [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null && [ $tries -lt 50 ]; do
+		sleep 0.1
+		tries=$((tries + 1))
+	done
+	rm -f "$PIDFILE"
+	[ $status = 0 ] && echo "OK" || echo "FAIL"
+}
+
+case "$1" in
+start | stop)
+	"$1"
+	;;
+restart)
+	stop
+	start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac
