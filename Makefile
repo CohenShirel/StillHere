@@ -2,6 +2,7 @@
 #
 #   make host        PC build (simulated hardware)      -> build/host/
 #   make pi          Raspberry Pi 5 build (cross)        -> build/pi/
+#   make mlxdump     camera bring-up tool for the Pi     -> build/pi/mlxdump
 #   make test        build + run unit tests (Unity)
 #   make check       what the pre-commit hook runs: format-check + host with -Werror + test
 #   make asan        unit tests with AddressSanitizer + UBSan
@@ -61,11 +62,11 @@ objs = $(patsubst %.c,build/$(1)/obj/%.o,$(2))
 # Keep test objects between runs (make deletes "intermediate" files otherwise).
 .SECONDARY:
 
-.PHONY: all host pi test check asan tsan cppcheck format format-check compdb deploy run clean help
+.PHONY: all host pi mlxdump test check asan tsan cppcheck format format-check compdb deploy run clean help
 all: host
 
 help:
-	@sed -n '3,17p' Makefile
+	@sed -n '3,18p' Makefile
 
 # ---- host (PC, simulated hardware) -----------------------------------------
 HOST_BINS := $(strip $(if $(HAVE_APP),build/host/stillhere) $(if $(HAVE_SUP),build/host/stillhere-supervisor))
@@ -109,6 +110,13 @@ build/pi/obj/third_party/%.o: third_party/%.c
 build/pi/obj/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(PI_CC) $(CFLAGS_COMMON) -Ithird_party/melexis $(EXTRA_CFLAGS) -c $< -o $@
+
+# Bring-up tool: text heat map, I2C timing and frame recording, on top of the camera HAL only.
+mlxdump: build/pi/mlxdump
+	@file build/pi/mlxdump
+
+build/pi/mlxdump: $(call objs,pi,tools/mlxdump.c src/hal/pi/camera.c src/hal/pi/mlx_i2c.c) $(MLX_OBJ)
+	$(PI_CC) -o $@ $^ $(LDLIBS_COMMON) $(EXTRA_LDFLAGS)
 
 # ---- unit tests (Unity) -----------------------------------------------------
 # Every tests/unit/test_X.c is its own program, linked with the objects of src/core/ (pure logic, no
@@ -157,7 +165,7 @@ build/tsan-app/obj/%.o: %.c
 	$(HOST_CC) $(CFLAGS_COMMON) $(SAN_TSAN) -c $< -o $@
 
 # ---- quality gates ------------------------------------------------------------
-OUR_C := $(shell find src include tests/unit -name '*.[ch]' 2>/dev/null)
+OUR_C := $(shell find src include tests/unit tools -name '*.[ch]' 2>/dev/null)
 
 format:
 	@$(if $(OUR_C),clang-format -i $(OUR_C),true)
