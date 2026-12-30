@@ -1,6 +1,6 @@
 # Copy to config.mk (ignored by git) and edit for your machine.
 
-# Buildroot output directory on the VM (contains host/bin/aarch64-buildroot-linux-gnu-gcc)
+# Buildroot output directory on the VM (contains host/bin/aarch64-linux-gcc)
 # Change to where your Buildroot output really is:
 BR_OUTPUT = $(HOME)/buildroot/output
 

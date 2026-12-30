@@ -7,7 +7,7 @@
 
 # toolchains
 BR_OUTPUT     ?= $(HOME)/buildroot/output
-CROSS_COMPILE ?= $(BR_OUTPUT)/host/bin/aarch64-buildroot-linux-gnu-
+CROSS_COMPILE ?= $(BR_OUTPUT)/host/bin/aarch64-linux-
 HOST_CC       ?= gcc
 PI_CC         ?= $(CROSS_COMPILE)gcc
 
