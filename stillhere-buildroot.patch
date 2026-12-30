@@ -1,0 +1,321 @@
+StillHere: the Buildroot side of the project as one patch.
+
+Base: the Buildroot package of the course, rpi-buildroot-2026.08 (Buildroot 2026.08 with the
+course's Raspberry Pi 5 files). No file of that tree is changed. StillHere adds its files as an
+external tree (BR2_EXTERNAL), and this patch holds exactly that tree: the board/ directory of
+https://github.com/CohenShirel/StillHere.
+
+The repository already contains these files, so nothing has to be applied there. To get board/
+from the patch alone, run "patch -p1 < stillhere-buildroot.patch" in the top directory of the
+StillHere sources (not inside the Buildroot tree), then build as board/README.md says.
+
+diff --git a/board/Config.in b/board/Config.in
+new file mode 100644
+index 0000000..e233962
+--- /dev/null
++++ b/board/Config.in
+@@ -0,0 +1 @@
++source "$BR2_EXTERNAL_STILLHERE_PATH/package/stillhere/Config.in"
+diff --git a/board/README.md b/board/README.md
+new file mode 100644
+index 0000000..50999f0
+--- /dev/null
++++ b/board/README.md
+@@ -0,0 +1,57 @@
++# board
++
++The Buildroot side of StillHere. Buildroot itself is not in this repository.
++
++The image is built with the Buildroot package handed out in the course, `rpi-buildroot-2026.08`
++(Buildroot 2026.08 with the course's Raspberry Pi 5 board files, root file system overlay and kernel
++patch). That tree is used as it is: none of its files is changed. Everything StillHere adds is in this
++directory, which is given to Buildroot as an external tree (`BR2_EXTERNAL`).
++
++| File | What it is |
++|---|---|
++| `external.desc`, `external.mk`, `Config.in` | The three files that make a directory an external tree, here named `STILLHERE` |
++| `configs/stillhere_defconfig` | The configuration of the image: the course's `trn_raspberrypi5_defconfig` with the four changes listed below |
++| `config.txt` | The boot settings of the Pi: I2C at 400 kHz, SPI, and KEY1, KEY2 and the PIR as `gpio-key` devices |
++| `package/stillhere/Config.in`, `stillhere.mk` | The package: cross-compiles this repository with `make pi` and installs the two programs |
++| `package/stillhere/S99stillhere` | The start script. It becomes `/etc/init.d/S99stillhere` and starts the supervisor at boot |
++| `package/stillhere/stillhere-modules.conf` | The kernel modules to load at boot. All are stock drivers: the project has no kernel code |
++
++## What changed against the course's configuration
++
++`configs/stillhere_defconfig` against `configs/trn_raspberrypi5_defconfig`:
++
++| Change | Why |
++|---|---|
++| `BR2_PACKAGE_STILLHERE=y` added | builds and installs the app, the supervisor and the start script |
++| `BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE` points to `config.txt` here | the boot settings come from this repository |
++| `BR2_PACKAGE_DROPBEAR=y`, `BR2_PACKAGE_GESFTPSERVER=y` added | ssh, to copy a new build to the Pi during development |
++| `BR2_PACKAGE_LIBGPIOD=y` removed | the `stillhere` package selects libgpiod itself |
++
++`config.txt` against the course's `board/raspberrypi/config_5.txt`: the I2C lines (on, 400 kHz),
++`dtparam=spi=on`, and three `dtoverlay=gpio-key` lines (KEY1 on GPIO21, KEY2 on GPIO20, PIR on GPIO17).
++
++## Building the image
++
++```bash
++cd rpi-buildroot-2026.08
++make BR2_EXTERNAL=/path/to/StillHere/board stillhere_defconfig
++make
++```
++
++The result is `output/images/sdcard.img`. The package takes the sources from the directory above `board/`,
++so the image always holds the code of the checkout it was built from.
++
++What the package puts in the image:
++
++| Path on the device | From |
++|---|---|
++| `/usr/bin/stillhere`, `/usr/bin/stillhere-supervisor` | `make pi` |
++| `/etc/init.d/S99stillhere` | `package/stillhere/S99stillhere` |
++| `/etc/modules-load.d/stillhere.conf` | `package/stillhere/stillhere-modules.conf` |
++| `/root/stillhere/` | an empty directory for the saved calibration (`/tmp` and `/var` are in RAM) |
++
++## The same files as a patch
++
++`stillhere-buildroot.patch`, in the top directory of the repository, holds this whole directory as one patch.
++It is written by `tools/make-buildroot-patch.sh`. Its base is the course's `rpi-buildroot-2026.08` package,
++which it leaves unchanged: every file in the patch is a new file of the external tree.
+diff --git a/board/config.txt b/board/config.txt
+new file mode 100644
+index 0000000..1883331
+--- /dev/null
++++ b/board/config.txt
+@@ -0,0 +1,18 @@
++kernel=Image
++disable_overscan=1
++
++# Serial console on GPIO14/15
++dtparam=uart0=on
++enable_rp1_uart=1
++
++# Thermal camera. 400 kHz, because 16 Hz does not fit in 100 kHz.
++dtparam=i2c_arm=on
++dtparam=i2c_arm_baudrate=400000
++
++# LCD
++dtparam=spi=on
++
++# Keys and PIR. The key codes match src/hal/pi/pins.h.
++dtoverlay=gpio-key,gpio=21,active_low=1,gpio_pull=up,label=KEY1,keycode=148
++dtoverlay=gpio-key,gpio=20,active_low=1,gpio_pull=up,label=KEY2,keycode=149
++dtoverlay=gpio-key,gpio=17,active_low=0,gpio_pull=down,label=PIR,keycode=202
+diff --git a/board/configs/stillhere_defconfig b/board/configs/stillhere_defconfig
+new file mode 100644
+index 0000000..bad8667
+--- /dev/null
++++ b/board/configs/stillhere_defconfig
+@@ -0,0 +1,63 @@
++BR2_aarch64=y
++BR2_cortex_a76=y
++BR2_TOOLCHAIN_EXTERNAL=y
++BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
++BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
++BR2_TOOLCHAIN_EXTERNAL_GDB_SERVER_COPY=y
++BR2_TARGET_OPTIMIZATION="-mcpu=cortex-a76"
++BR2_GLOBAL_PATCH_DIR="board/raspberrypi/patches"
++BR2_DOWNLOAD_FORCE_CHECK_HASHES=y
++BR2_TARGET_GENERIC_ROOT_PASSWD="root"
++BR2_SYSTEM_DHCP="eth0"
++BR2_ROOTFS_OVERLAY="board/raspberrypi5/logtel-overlay"
++BR2_ROOTFS_POST_BUILD_SCRIPT="board/raspberrypi5/post-build.sh"
++BR2_ROOTFS_POST_IMAGE_SCRIPT="board/raspberrypi5/post-image.sh"
++BR2_LINUX_KERNEL=y
++BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
++BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="$(call github,raspberrypi,linux,21b410140c47ffab5668399f6f143c7d7b935c8b)/linux-21b410140c47ffab5668399f6f143c7d7b935c8b.tar.gz"
++BR2_LINUX_KERNEL_PATCH="logtelPatches/linux"
++BR2_LINUX_KERNEL_DEFCONFIG="bcm2712"
++BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="board/raspberrypi/linux-4k-page-size.fragment"
++BR2_LINUX_KERNEL_DTS_SUPPORT=y
++BR2_LINUX_KERNEL_INTREE_DTS_NAME="broadcom/bcm2712-rpi-5-b broadcom/bcm2712d0-rpi-5-b broadcom/bcm2712-rpi-500"
++BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
++BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y
++BR2_PACKAGE_XZ=y
++BR2_PACKAGE_SPIDEV_TEST=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_BT=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_WIFI=y
++BR2_PACKAGE_RPI_FIRMWARE=y
++BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE="$(BR2_EXTERNAL_STILLHERE_PATH)/config.txt"
++BR2_PACKAGE_RPI_FIRMWARE_CMDLINE_FILE="board/raspberrypi5/cmdline_5.txt"
++BR2_PACKAGE_I2C_TOOLS=y
++BR2_PACKAGE_LIBGPIOD_TOOLS=y
++BR2_PACKAGE_DROPBEAR=y
++BR2_PACKAGE_GESFTPSERVER=y
++BR2_PACKAGE_IW=y
++BR2_PACKAGE_WIRELESS_REGDB=y
++BR2_PACKAGE_WPA_SUPPLICANT=y
++BR2_PACKAGE_WPA_SUPPLICANT_WEXT=y
++BR2_PACKAGE_WPA_SUPPLICANT_WIRED=y
++BR2_PACKAGE_WPA_SUPPLICANT_IBSS_RSN=y
++BR2_PACKAGE_WPA_SUPPLICANT_OVERRIDES=y
++BR2_PACKAGE_WPA_SUPPLICANT_AUTOSCAN=y
++BR2_PACKAGE_WPA_SUPPLICANT_HOTSPOT=y
++BR2_PACKAGE_WPA_SUPPLICANT_DEBUG_SYSLOG=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPS=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
++BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPA_CLIENT_SO=y
++BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
++BR2_PACKAGE_WPA_SUPPLICANT_WEP=y
++BR2_PACKAGE_KMOD=y
++BR2_PACKAGE_KMOD_TOOLS=y
++BR2_TARGET_ROOTFS_EXT2=y
++BR2_TARGET_ROOTFS_EXT2_4=y
++BR2_TARGET_ROOTFS_EXT2_SIZE="120M"
++# BR2_TARGET_ROOTFS_TAR is not set
++BR2_PACKAGE_HOST_DOSFSTOOLS=y
++BR2_PACKAGE_HOST_GENIMAGE=y
++BR2_PACKAGE_HOST_KMOD_XZ=y
++BR2_PACKAGE_HOST_MTOOLS=y
++BR2_PACKAGE_STILLHERE=y
+diff --git a/board/external.desc b/board/external.desc
+new file mode 100644
+index 0000000..102fe65
+--- /dev/null
++++ b/board/external.desc
+@@ -0,0 +1,2 @@
++name: STILLHERE
++desc: StillHere presence detector (app, supervisor and boot script)
+diff --git a/board/external.mk b/board/external.mk
+new file mode 100644
+index 0000000..ad494d1
+--- /dev/null
++++ b/board/external.mk
+@@ -0,0 +1 @@
++include $(sort $(wildcard $(BR2_EXTERNAL_STILLHERE_PATH)/package/*/*.mk))
+diff --git a/board/package/stillhere/Config.in b/board/package/stillhere/Config.in
+new file mode 100644
+index 0000000..cb5a932
+--- /dev/null
++++ b/board/package/stillhere/Config.in
+@@ -0,0 +1,11 @@
++config BR2_PACKAGE_STILLHERE
++	bool "stillhere"
++	depends on BR2_TOOLCHAIN_HAS_THREADS
++	select BR2_PACKAGE_LIBGPIOD
++	help
++	  Presence detection and people counting with an MLX90640
++	  thermal camera on a Raspberry Pi 5.
++
++	  Installs the app, its supervisor, the list of kernel
++	  modules they need and the init script that starts them
++	  at boot.
+diff --git a/board/package/stillhere/S99stillhere b/board/package/stillhere/S99stillhere
+new file mode 100755
+index 0000000..e026ffb
+--- /dev/null
++++ b/board/package/stillhere/S99stillhere
+@@ -0,0 +1,47 @@
++#!/bin/sh
++#
++# Starts the StillHere supervisor, which starts and watches the app.
++#
++
++DAEMON=/usr/bin/stillhere-supervisor
++APP=/usr/bin/stillhere
++PIDFILE=/var/run/stillhere.pid
++WATCHDOG=/dev/watchdog
++DATA_DIR=/root/stillhere
++
++start() {
++	printf 'Starting stillhere: '
++	mkdir -p "$DATA_DIR"
++	start-stop-daemon -S -q -b -m -p "$PIDFILE" -x "$DAEMON" -- \
++		--watchdog "$WATCHDOG" "$APP"
++	[ $? = 0 ] && echo "OK" || echo "FAIL"
++}
++
++# The supervisor stops the app and disarms the watchdog before it exits, so this waits
++# for it: a new start (or a deploy) must not find the old one still running.
++stop() {
++	printf 'Stopping stillhere: '
++	start-stop-daemon -K -q -p "$PIDFILE"
++	status=$?
++	tries=0
++	while [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null && [ $tries -lt 50 ]; do
++		sleep 0.1
++		tries=$((tries + 1))
++	done
++	rm -f "$PIDFILE"
++	[ $status = 0 ] && echo "OK" || echo "FAIL"
++}
++
++case "$1" in
++start | stop)
++	"$1"
++	;;
++restart)
++	stop
++	start
++	;;
++*)
++	echo "Usage: $0 {start|stop|restart}"
++	exit 1
++	;;
++esac
+diff --git a/board/package/stillhere/stillhere-modules.conf b/board/package/stillhere/stillhere-modules.conf
+new file mode 100644
+index 0000000..2ff2f4a
+--- /dev/null
++++ b/board/package/stillhere/stillhere-modules.conf
+@@ -0,0 +1,13 @@
++# Kernel modules StillHere needs, loaded at boot by S11modules (one per line).
++# They are the stock drivers of the Pi 5 kernel; StillHere has no kernel code of its own.
++
++# /dev/i2c-1 for the thermal camera
++i2c-designware-platform
++i2c-dev
++
++# /dev/spidev0.0 for the screen
++spi-dw-mmio
++spidev
++
++# KEY1, KEY2 and the PIR as input devices
++gpio-keys
+diff --git a/board/package/stillhere/stillhere.mk b/board/package/stillhere/stillhere.mk
+new file mode 100644
+index 0000000..21b208f
+--- /dev/null
++++ b/board/package/stillhere/stillhere.mk
+@@ -0,0 +1,37 @@
++################################################################################
++#
++# stillhere
++#
++################################################################################
++
++# Built from the repository this file lives in (board/ is the BR2_EXTERNAL tree).
++STILLHERE_VERSION = 1.0
++STILLHERE_SITE = $(BR2_EXTERNAL_STILLHERE_PATH)/..
++STILLHERE_SITE_METHOD = local
++STILLHERE_DEPENDENCIES = libgpiod
++
++# The local method copies the whole directory. Objects built on the PC and the PC's own
++# paths (config.mk) must not come along, and the recordings are large.
++STILLHERE_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
++	--exclude build --exclude config.mk --exclude recordings --exclude docs
++
++define STILLHERE_BUILD_CMDS
++	$(MAKE) -C $(@D) PI_CC="$(TARGET_CC)" pi
++endef
++
++define STILLHERE_INSTALL_TARGET_CMDS
++	$(INSTALL) -D -m 0755 $(@D)/build/pi/stillhere \
++		$(TARGET_DIR)/usr/bin/stillhere
++	$(INSTALL) -D -m 0755 $(@D)/build/pi/stillhere-supervisor \
++		$(TARGET_DIR)/usr/bin/stillhere-supervisor
++	$(INSTALL) -D -m 0644 $(STILLHERE_PKGDIR)/stillhere-modules.conf \
++		$(TARGET_DIR)/etc/modules-load.d/stillhere.conf
++	$(INSTALL) -d -m 0755 $(TARGET_DIR)/root/stillhere
++endef
++
++define STILLHERE_INSTALL_INIT_SYSV
++	$(INSTALL) -D -m 0755 $(STILLHERE_PKGDIR)/S99stillhere \
++		$(TARGET_DIR)/etc/init.d/S99stillhere
++endef
++
++$(eval $(generic-package))
