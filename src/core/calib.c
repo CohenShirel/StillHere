@@ -1,5 +1,4 @@
-/* Calibration: the background is the average of several frames of the empty room, and it
- * is kept in a small file so that it survives a power cut. */
+/* The background of the empty room, kept in a file across power cuts. */
 #include "calib.h"
 
 #include <errno.h>
@@ -14,7 +13,7 @@
 #define CALIB_VERSION 1u
 #define PATH_MAX_LEN  256
 
-/* The whole file. Every field is 4 bytes wide, so the compiler adds no padding. */
+/* Only 4-byte fields, so there is no padding. */
 struct calib_file {
     char magic[4];
     uint32_t version;
@@ -44,8 +43,7 @@ bool calib_add_frame(calib_t *calib, const frame_t *frame, background_t *out)
     return true;
 }
 
-/* A plain sum of the bytes. It catches a file that was cut short, zeroed or overwritten;
- * a CRC would also catch rarer damage, at the price of more code. */
+/* A plain sum is enough to catch a file that was cut short or zeroed. */
 static uint32_t checksum(const struct calib_file *file)
 {
     const uint8_t *bytes = (const uint8_t *)file;
@@ -56,7 +54,6 @@ static uint32_t checksum(const struct calib_file *file)
     return sum;
 }
 
-/* Writes the file and waits until the data is really on the disk. */
 static int write_synced(const char *path, const struct calib_file *file)
 {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -71,7 +68,7 @@ static int write_synced(const char *path, const struct calib_file *file)
     return rc;
 }
 
-/* rename() changes the directory, so the directory is what has to reach the disk. */
+/* rename() changes the directory, so it must reach the disk too. */
 static int sync_dir_of(const char *path)
 {
     char dir[PATH_MAX_LEN];
@@ -90,8 +87,7 @@ static int sync_dir_of(const char *path)
     return rc;
 }
 
-/* The new data goes to a temporary file first. Only when it is safely on the disk does
- * rename() put it in place of the old file, and rename() is all-or-nothing. */
+/* Temporary file, fsync, rename: a power cut leaves the old file or the new one. */
 int calib_save(const char *path, const background_t *background)
 {
     struct calib_file file = {.magic = CALIB_MAGIC, .version = CALIB_VERSION};

@@ -1,4 +1,4 @@
-/* Simulated keys and PIR for the PC: one character per event on standard input. */
+/* Simulated keys and PIR: one character per event on standard input. */
 #include "input.h"
 
 #include <errno.h>
@@ -7,8 +7,7 @@
 #include <time.h>
 #include <unistd.h>
 
-/* '1' = KEY1, '2' = KEY2, 'p' = the PIR output goes high, 'o' = it goes low.
- * 'x' hangs the calling thread for ever: a stuck thread for the supervisor test. */
+/* 1 = KEY1, 2 = KEY2, p / o = PIR on / off, x = hang (for the supervisor test). */
 
 static bool stdin_closed;
 
@@ -37,7 +36,7 @@ static bool to_event(char c, event_t *out)
         for (;;)
             pause();
     default:
-        return false; /* the newline after every key, or a typo */
+        return false; /* a newline or a typo */
     }
 }
 
@@ -54,7 +53,7 @@ int input_wait_event(event_t *out, int timeout_ms)
     char c;
     ssize_t n;
 
-    /* A closed stdin is always "readable", so poll() would return at once, forever. */
+    /* A closed stdin makes poll() return at once, forever. */
     if (stdin_closed) {
         sleep_ms(timeout_ms);
         return 0;

@@ -1,4 +1,4 @@
-/* MLX90640 thermal camera over I2C: waits for the sensor, reads both subpages, converts to °C. */
+/* MLX90640 over I2C. Two subpages make one image. */
 #include "camera.h"
 
 #include <errno.h>
@@ -10,35 +10,32 @@
 #include "MLX90640_I2C_Driver.h"
 #include "mlx_i2c.h"
 
-#define MLX_ADDR 0x33 /* factory default I2C address */
+#define MLX_ADDR 0x33
 
-/* Control register bits 9:7 = 0b101: a new subpage every 62.5 ms, a full image every 125 ms.
- * Measured: 8 Hz gives 3.92 images per second, below the 4 that NFR-04 asks for. */
-#define DEFAULT_BUS      "/dev/i2c-1"
+#define DEFAULT_BUS "/dev/i2c-1"
+
+/* 16 Hz is a full image every 125 ms. 8 Hz gave 3.92 images/s, below NFR-04. */
 #define MLX_REFRESH_16HZ 0x05
 #define MLX_CHESS_MODE   1
 
-#define EMISSIVITY 0.95f /* skin and most indoor surfaces */
-/* Reflected temperature = sensor temperature - 8 °C: the Melexis value for a sensor in open air. */
+#define EMISSIVITY 0.95f /* skin */
+/* The Melexis value for a sensor in open air. */
 #define TA_SHIFT_C 8.0f
 
-/* Measurement range of the camera (datasheet, first page). Anything outside is a corrupted read. */
+/* The datasheet range. Anything outside is a corrupted read. */
 #define TEMP_MIN_C (-40.0f)
 #define TEMP_MAX_C 300.0f
 
 #define POLL_SLEEP_MS 5
 
 #define SUBPAGES_PER_IMAGE 2
-/* After power-on the camera still measures at its default 2 Hz, and the new rate starts only
- * after the subpage in progress (datasheet 12.2.1): up to 500 ms, then 63 ms for the second.
- * Kept well under the supervisor's 3 s of patience, because the camera thread's progress
- * counter stands still during this wait. */
+/* The first image is still measured at 2 Hz. Must stay below the supervisor's 3 s. */
 #define FIRST_IMAGE_TIMEOUT_MS 1000
 
 #define PIXELS (FRAME_ROWS * FRAME_COLS)
 
 static paramsMLX90640 params;
-static uint16_t raw_words[834]; /* 832 data words + control register + subpage number */
+static uint16_t raw_words[834]; /* 832 data words, control register, subpage number */
 static float temps_c[PIXELS];
 static uint32_t next_seq;
 
@@ -46,7 +43,6 @@ static uint64_t now_ms(void)
 {
     struct timespec ts;
 
-    /* Cannot fail for CLOCK_MONOTONIC with a valid pointer (clock_gettime(2)). */
     (void)clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
@@ -55,11 +51,11 @@ static void sleep_ms(long ms)
 {
     struct timespec ts = {.tv_sec = 0, .tv_nsec = ms * 1000000L};
 
-    /* A signal only makes this one sleep shorter; the caller checks its deadline anyway. */
+    /* A signal may cut it short; the caller checks its deadline. */
     (void)nanosleep(&ts, NULL);
 }
 
-/* The per-device calibration constants live in the camera's EEPROM. Read once, never written. */
+/* The EEPROM is read once and never written. */
 static int load_calibration(void)
 {
     static uint16_t eeprom[MLX90640_EEPROM_DUMP_NUM];
@@ -74,8 +70,7 @@ static int load_calibration(void)
     return 0;
 }
 
-/* The refresh rate is read back because a write that got lost would only show up later,
- * as frames arriving at the wrong rate. */
+/* Read back, because a lost write would go unnoticed. */
 static int configure(void)
 {
     if (MLX90640_SetChessMode(MLX_ADDR) != MLX90640_NO_ERROR ||
@@ -87,8 +82,7 @@ static int configure(void)
     return 0;
 }
 
-/* The library's own wait loop has no timeout and no sleep, so the waiting is done here and
- * the library is called only once the new-data bit is set. */
+/* The library's own wait has no timeout, so the new-data bit is polled here. */
 static int wait_new_data(uint64_t deadline_ms)
 {
     uint16_t status;
@@ -112,9 +106,7 @@ static int clear_new_data(void)
     return 0;
 }
 
-/* The first image after a refresh-rate change is corrupted (measured: -91 °C and NaN).
- * The new-data flag is cleared first, so what we skip is measured at the new rate and is not
- * an old subpage that was already waiting. */
+/* The first image after a rate change is corrupted (measured: -91 °C and NaN). */
 static int skip_first_image(void)
 {
     uint64_t deadline_ms = now_ms() + FIRST_IMAGE_TIMEOUT_MS;
@@ -147,8 +139,6 @@ int camera_open(const char *path)
     return rc;
 }
 
-/* Reads the subpage that is ready and updates its half of temps_c (chess pattern).
- * Returns the subpage number, 0 or 1, or -EIO. */
 static int read_subpage(void)
 {
     int subpage = MLX90640_GetFrameData(MLX_ADDR, raw_words);
@@ -165,8 +155,7 @@ static int read_subpage(void)
     return subpage;
 }
 
-/* I2C has no checksum: a loose wire reads as 0xFFFF words, which come out as absurd
- * temperatures or NaN. Such a frame is dropped instead of being counted as people. */
+/* I2C has no checksum: a loose wire gives absurd temperatures or NaN. */
 static int copy_checked(frame_t *out)
 {
     for (int i = 0; i < PIXELS; i++) {
@@ -184,10 +173,9 @@ static int copy_checked(frame_t *out)
 int camera_read_frame(frame_t *out, int timeout_ms)
 {
     uint64_t deadline_ms = now_ms() + (uint64_t)timeout_ms;
-    unsigned seen = 0; /* bit 0: subpage 0 arrived, bit 1: subpage 1 arrived */
+    unsigned seen = 0;
 
-    /* A full image needs both subpages. If we were late and missed one, the same subpage
-     * arrives twice in a row, so we track which ones came instead of just reading two. */
+    /* The same subpage can arrive twice, so track which ones came. */
     while (seen != 0x3u) {
         int rc = wait_new_data(deadline_ms);
 

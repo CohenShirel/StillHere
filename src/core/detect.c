@@ -1,29 +1,23 @@
-/* People detection: frame minus the empty room, minus the room's drift, threshold, blobs. */
+/* Frame minus the empty room, threshold, blobs, people. */
 #include "detect.h"
 
 #include <stdbool.h>
 
 #define PIXELS (FRAME_ROWS * FRAME_COLS)
 
-/* Measured on the recordings of 23.12: the noise of one pixel is 0.56 °C, so 2.0 is 3.6 times
- * the noise. A sitting person was 8-10 °C above the background; 1.5 gave false counts. */
+/* 3.6 times the noise of one pixel (0.56 °C). */
 #define THRESHOLD_C 2.0f
 
-/* A chair someone just left is also warm. On the recordings of 29.12 a lukewarm chair peaked
- * at 2.2-4.5 °C above the room and people at 4 m, whole in the picture, at 5.0 or more.
- * A chair right after a long sit is as hot as a person and still counts. */
+/* Lukewarm chairs peaked at about 3.4 °C, people at 4 m at 5.0 or more. */
 #define MIN_PEAK_C 4.0f
 
-/* Noise made blobs of 3 pixels at most; a person at 2.5 m was 70 pixels or more. */
+/* Noise made blobs of 3 pixels at most. */
 #define MIN_BLOB_PIXELS 6
 
-/* About half a second at 7.8 frames per second. */
+/* half a second */
 #define STABLE_FRAMES 4
 
-/* The middle value. People cover a minority of the pixels, so the median of
- * (frame - background) is how much the whole room warmed or cooled since calibration.
- * A plain insertion sort on a copy: glibc's qsort calls malloc for an array this size,
- * and nothing here may allocate once the app runs. */
+/* Not qsort(): it calls malloc for an array this size. */
 static float median(const float *values)
 {
     float sorted[PIXELS];
@@ -40,7 +34,7 @@ static float median(const float *values)
     return sorted[PIXELS / 2];
 }
 
-/* How much warmer each pixel is than in the empty room, without the room's own drift. */
+/* The median difference is how much the whole room drifted since calibration. */
 static void subtract_room(const frame_t *frame, const background_t *background,
                           float above[FRAME_ROWS][FRAME_COLS])
 {
@@ -57,7 +51,7 @@ static void subtract_room(const frame_t *frame, const background_t *background,
         above[i / FRAME_COLS][i % FRAME_COLS] = diff[i] - drift;
 }
 
-/* Moves one warm pixel into the blob, and clears it so it is never taken twice. */
+/* Clears the pixel, so it is taken only once. */
 static void take_pixel(float above[FRAME_ROWS][FRAME_COLS], int row, int col, blob_t *blob)
 {
     blob->size++;
@@ -74,9 +68,7 @@ static void take_pixel(float above[FRAME_ROWS][FRAME_COLS], int row, int col, bl
     above[row][col] = 0.0f;
 }
 
-/* Collects the warm pixels that touch (row, col), also diagonally: a person far away is
- * thin, and a diagonal neck must not split them in two. Every pixel is cleared when it is
- * put on the list, so it is listed once and the list can never hold more than PIXELS. */
+/* Diagonal neighbours count too: a distant person is thin. */
 static void grow_blob(float above[FRAME_ROWS][FRAME_COLS], int row, int col, blob_t *blob)
 {
     int todo[PIXELS];

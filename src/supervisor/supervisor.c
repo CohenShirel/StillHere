@@ -1,5 +1,4 @@
-/* The supervisor: starts the app, restarts it when it dies or goes silent, and feeds the
- * hardware watchdog as long as the supervisor itself is alive. */
+/* Restarts the app when it dies or goes silent, and feeds the hardware watchdog. */
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/watchdog.h>
@@ -14,16 +13,15 @@
 #include <time.h>
 #include <unistd.h>
 
-#define BEAT_TIMEOUT_MS    3000 /* the app writes one byte a second while it is healthy */
-#define LOOP_MS            1000 /* how often the watchdog is fed */
+#define BEAT_TIMEOUT_MS    3000 /* the app writes every second */
+#define LOOP_MS            1000
 #define RESTART_PAUSE_MS   1000
-#define STOP_PATIENCE_MS   3000 /* time the app gets to stop on SIGTERM before SIGKILL */
-#define WATCHDOG_TIMEOUT_S 10   /* the board resets after this long without a feed */
+#define STOP_PATIENCE_MS   3000 /* from SIGTERM to SIGKILL */
+#define WATCHDOG_TIMEOUT_S 10   /* without a feed the board resets */
 #define MAX_APP_ARGS       16
 
 static int watchdog_fd = -1;
 
-/* Set from a signal handler, so it is the one type that C guarantees for that. */
 static volatile sig_atomic_t stop_requested;
 
 static void on_stop_signal(int sig)
@@ -47,9 +45,7 @@ static void sleep_ms(long ms)
     nanosleep(&ts, NULL);
 }
 
-/* ---- watchdog ---- */
-
-/* O_CLOEXEC: the app must not inherit the watchdog, or closing it here would not release it. */
+/* O_CLOEXEC: the app must not inherit the watchdog. */
 static int watchdog_open(const char *path)
 {
     int timeout_s = WATCHDOG_TIMEOUT_S;
@@ -68,8 +64,7 @@ static void watchdog_feed(void)
         fprintf(stderr, "supervisor: cannot feed the watchdog: %s\n", strerror(errno));
 }
 
-/* The letter 'V' before close tells the driver that this is an orderly stop, so it disarms
- * instead of resetting the board ("magic close"). */
+/* 'V' before close disarms the watchdog ("magic close"). */
 static void watchdog_close(void)
 {
     if (watchdog_fd < 0)
@@ -80,9 +75,6 @@ static void watchdog_close(void)
     watchdog_fd = -1;
 }
 
-/* ---- the app ---- */
-
-/* In the child: runs the app with "--heartbeat-fd <n>" added to its arguments. */
 static void exec_app(char **app, int app_argc, int beat_fd)
 {
     char *argv[MAX_APP_ARGS + 3];
@@ -99,8 +91,6 @@ static void exec_app(char **app, int app_argc, int beat_fd)
     _exit(127);
 }
 
-/* Starts the app with a pipe to it. Returns its pid and the read end of the pipe in
- * *beat_fd, or -1. */
 static pid_t start_app(char **app, int app_argc, int *beat_fd)
 {
     int ends[2];
@@ -122,8 +112,7 @@ static pid_t start_app(char **app, int app_argc, int *beat_fd)
     return pid;
 }
 
-/* Waits up to LOOP_MS for heartbeat bytes. Returns 1 if some came, 0 if not, and -1 if the
- * pipe was closed, which means the app is gone. */
+/* 1: a beat, 0: silence, -1: the app is gone. */
 static int wait_for_beat(int beat_fd)
 {
     struct pollfd pfd = {.fd = beat_fd, .events = POLLIN};
@@ -131,14 +120,13 @@ static int wait_for_beat(int beat_fd)
     ssize_t n;
 
     if (poll(&pfd, 1, LOOP_MS) <= 0)
-        return 0; /* nothing yet, or a signal interrupted the wait */
+        return 0;
     n = read(beat_fd, beats, sizeof beats);
     if (n > 0)
         return 1;
     return n == 0 ? -1 : 0;
 }
 
-/* Watches one run of the app. Returns when it exited, went silent, or we were told to stop. */
 static void watch_app(int beat_fd)
 {
     uint64_t last_beat_ms = now_ms();
@@ -161,8 +149,7 @@ static void watch_app(int beat_fd)
     }
 }
 
-/* Makes sure the app is gone and collected, so no zombie stays behind. On an orderly stop
- * it first gets SIGTERM and a few seconds; a silent app is killed at once. */
+/* Only an orderly stop gets SIGTERM first; a silent app is killed at once. */
 static void end_app(pid_t pid, bool politely)
 {
     if (politely) {
@@ -177,8 +164,7 @@ static void end_app(pid_t pid, bool politely)
     waitpid(pid, NULL, 0);
 }
 
-/* Restarts the app for ever, with a short pause. The watchdog keeps being fed: resetting
- * the board would not fix a crashing app, and would add five minutes of warm-up. */
+/* No limit on restarts: resetting the board would not fix a crashing app. */
 static void run(char **app, int app_argc)
 {
     while (!stop_requested) {
@@ -215,10 +201,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: stillhere-supervisor [--watchdog <device>] <app> [args]\n");
         return 1;
     }
-    /* No SA_RESTART: a signal must interrupt poll() so the loop sees the flag at once. */
+    /* No SA_RESTART, so a signal interrupts poll(). */
     sigaction(SIGTERM, &on_stop, NULL);
     sigaction(SIGINT, &on_stop, NULL);
-    /* A closed ssh session sends SIGHUP. Dying on it would leave the watchdog armed. */
+    /* Dying on a closed ssh session would leave the watchdog armed. */
     sigaction(SIGHUP, &on_stop, NULL);
     run(&argv[first], argc - first);
     watchdog_close();

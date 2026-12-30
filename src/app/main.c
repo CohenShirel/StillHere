@@ -1,4 +1,4 @@
-/* The StillHere app: starts the threads, sends the heartbeat, stops on a signal. */
+/* Starts the threads, sends the heartbeat, stops on a signal. */
 #include <errno.h>
 #include <getopt.h>
 #include <signal.h>
@@ -12,15 +12,15 @@
 #include "state.h"
 #include "threads.h"
 
-/* Not /tmp or /var: those are in RAM on the board and are lost at power-off. */
+/* /tmp and /var are in RAM and are lost at power-off. */
 #define DEFAULT_CALIB_PATH "/root/stillhere/calib.bin"
 
 typedef struct {
-    const char *replay_path; /* PC build: a recording to use as the camera */
+    const char *replay_path;
     const char *calib_path;
-    const char *log_path; /* NULL: no per-frame log */
-    int run_for_s;        /* 0: run until a signal */
-    int heartbeat_fd;     /* -1: no supervisor */
+    const char *log_path;
+    int run_for_s;    /* 0: no limit */
+    int heartbeat_fd; /* -1: no supervisor */
 } options_t;
 
 static int parse_number(const char *text, int *out)
@@ -67,8 +67,7 @@ static int parse_options(int argc, char **argv, options_t *opt)
     return 0;
 }
 
-/* The camera needs about 5 minutes from power-on. CLOCK_BOOTTIME counts from the start of
- * the kernel, so an app that is restarted later does not warm up again. */
+/* Counts from the kernel's start, so a restarted app does not warm up again. */
 static uint64_t warmup_left_ms(void)
 {
     struct timespec up;
@@ -79,7 +78,6 @@ static uint64_t warmup_left_ms(void)
     return up_ms >= STATE_WARMUP_MS ? 0 : STATE_WARMUP_MS - up_ms;
 }
 
-/* True if every thread went around its loop since the previous call. */
 static bool all_threads_alive(void)
 {
     static const char *const names[THREAD_COUNT] = {
@@ -103,9 +101,7 @@ static bool all_threads_alive(void)
     return alive;
 }
 
-/* Once a second: one heartbeat byte to the supervisor, but only if all four threads are
- * alive. Waiting for the stop signals is also what makes the second pass. Returns 0 on a
- * stop signal or when the time is up, -EPIPE if the supervisor is gone. */
+/* One heartbeat byte a second, only if all four threads moved. */
 static int run(const options_t *opt, const sigset_t *stop_signals)
 {
     const struct timespec one_second = {.tv_sec = 1};
@@ -131,13 +127,12 @@ int main(int argc, char **argv)
 
     if (parse_options(argc, argv, &opt) < 0)
         return EXIT_FAILURE;
-    /* Blocked before the threads start, so all of them inherit it and the signals are
-     * only ever taken by sigtimedwait() in run(). No signal handler is needed. */
+    /* Blocked in every thread. run() takes them with sigtimedwait(). */
     sigemptyset(&stop_signals);
     sigaddset(&stop_signals, SIGINT);
     sigaddset(&stop_signals, SIGTERM);
     pthread_sigmask(SIG_BLOCK, &stop_signals, NULL);
-    /* A supervisor that died must show up as EPIPE from write(), not kill us. */
+    /* If the supervisor died, write() returns EPIPE instead of killing us. */
     signal(SIGPIPE, SIG_IGN);
 
     if (opt.log_path != NULL && log_open(opt.log_path) < 0) {

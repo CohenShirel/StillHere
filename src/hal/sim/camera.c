@@ -1,4 +1,4 @@
-/* Simulated camera for the PC: a recording replayed from a file, or a generated empty room. */
+/* Simulated camera: replays a recording, or generates an empty room. */
 #include "camera.h"
 
 #include <errno.h>
@@ -7,23 +7,21 @@
 #include <time.h>
 #include <unistd.h>
 
-/* While a file with this name exists in the current directory, the camera "is unplugged".
- * It lets the SENSOR ERROR path run on the PC; on the Pi the camera is never hot-plugged. */
+/* Create this file to "unplug" the camera. */
 #define UNPLUG_FILE "sim_camera_off"
 
 #define GENERATED_ROOM_C    22.0f
-#define GENERATED_PERIOD_MS 128 /* the real camera gives about 7.8 images per second */
+#define GENERATED_PERIOD_MS 128 /* like the real camera */
 #define MAX_GAP_MS          1000
 
-/* Recording file: this header, then for every frame seq, t_ms and the temperatures. */
 struct rec_header {
-    char magic[4]; /* "SHRC" */
+    char magic[4];
     uint16_t version, rows, cols, reserved;
 };
 
 static FILE *recording; /* NULL: generated frames */
 static uint32_t next_seq;
-static uint64_t prev_rec_ms; /* recorded time of the previous frame, 0 before the first */
+static uint64_t prev_rec_ms; /* 0 before the first frame */
 
 static uint64_t now_ms(void)
 {
@@ -78,8 +76,7 @@ static void generate_frame(frame_t *out)
     sleep_ms(GENERATED_PERIOD_MS);
 }
 
-/* Reads the next recorded frame and waits as long as the real camera took to produce it.
- * At the end of the file the recording starts again. */
+/* Keeps the recorded timing, and starts again at the end. */
 static int replay_frame(frame_t *out)
 {
     uint32_t seq;

@@ -1,4 +1,4 @@
-/* Simulated LEDs for the PC: prints the colour whenever it changes. */
+/* Simulated LEDs: prints the colour. */
 #include "leds.h"
 
 #include <stdio.h>

@@ -1,5 +1,4 @@
-/* The 240x240 ST7789 screen of the LCD HAT: pixels over spidev, three control lines over
- * libgpiod. */
+/* The ST7789 screen of the HAT, over spidev and libgpiod. */
 #include "display.h"
 
 #include <errno.h>
@@ -17,9 +16,8 @@
 
 #define SPI_PATH     "/dev/spidev0.0"
 #define SPI_SPEED_HZ 16000000u /* a full screen takes about 58 ms */
-#define SPI_CHUNK    4096u     /* spidev refuses a longer write (its default bufsiz) */
+#define SPI_CHUNK    4096u     /* spidev's default limit */
 
-/* ST7789 commands (datasheet, section 9.1). */
 #define CMD_SLEEP_OUT    0x11
 #define CMD_INVERT_ON    0x21
 #define CMD_DISPLAY_ON   0x29
@@ -30,12 +28,11 @@
 #define CMD_PIXEL_FORMAT 0x3A
 
 #define PIXEL_FORMAT_RGB565 0x55
-/* Row/column exchange and mirroring bits. This value is the one the HAT's vendor uses for
- * the HAT standing with the keys on the right. */
+/* The vendor's value for keys on the right. */
 #define ORIENTATION_HAT 0x70
 
 #define RESET_PULSE_MS 10
-#define WAKE_UP_MS     120 /* the datasheet's wait after reset and after sleep-out */
+#define WAKE_UP_MS     120 /* from the datasheet */
 
 static int spi_fd = -1;
 static struct gpiod_chip *chip;
@@ -110,7 +107,6 @@ static int open_lines(void)
     return 0;
 }
 
-/* The shortest sequence that brings the panel up; power and gamma stay at their defaults. */
 static int init_panel(void)
 {
     static const uint8_t format = PIXEL_FORMAT_RGB565;
@@ -128,7 +124,7 @@ static int init_panel(void)
         rc = command(CMD_PIXEL_FORMAT, &format, 1);
     if (rc == 0)
         rc = command(CMD_ORIENTATION, &orientation, 1);
-    /* This panel type (IPS) shows inverted colours without it. */
+    /* An IPS panel shows inverted colours without it. */
     if (rc == 0)
         rc = command(CMD_INVERT_ON, NULL, 0);
     if (rc == 0)
@@ -155,13 +151,13 @@ int display_open(void)
 
 int display_show(const screen_t *screen)
 {
-    /* First and last column (or row), each as two bytes: 0 .. 239. */
+    /* 0 .. 239, two bytes each */
     static const uint8_t whole[4] = {0, 0, 0, SCREEN_W - 1};
     static uint8_t bytes[SCREEN_H * SCREEN_W * 2];
     uint8_t *next = bytes;
     int rc;
 
-    /* The panel takes the high byte of every pixel first; the Pi keeps the low byte first. */
+    /* The panel takes the high byte first. */
     for (int row = 0; row < SCREEN_H; row++) {
         for (int col = 0; col < SCREEN_W; col++) {
             *next++ = (uint8_t)(screen->px[row][col] >> 8);
@@ -178,13 +174,13 @@ int display_show(const screen_t *screen)
     return rc;
 }
 
-/* A dark screen says "not running"; a frozen last picture would look like a live state. */
+/* A frozen last picture would look live. */
 void display_close(void)
 {
     if (light_line != NULL)
         (void)gpiod_line_set_value(light_line, 0);
     if (chip != NULL)
-        gpiod_chip_close(chip); /* also releases the lines */
+        gpiod_chip_close(chip);
     chip = NULL;
     dc_line = reset_line = light_line = NULL;
     if (spi_fd >= 0)

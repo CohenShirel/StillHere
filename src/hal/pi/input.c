@@ -1,4 +1,4 @@
-/* KEY1, KEY2 and the PIR as gpio-keys input devices (/dev/input/event*). */
+/* KEY1, KEY2 and the PIR, as gpio-keys devices. */
 #include "input.h"
 
 #include <errno.h>
@@ -12,8 +12,8 @@
 
 #include "pins.h"
 
-#define MAX_EVENT_DEVICES 16 /* /dev/input/event0 .. event15 are looked at */
-#define MAX_OURS          3  /* each gpio-key overlay line is its own device */
+#define MAX_EVENT_DEVICES 16
+#define MAX_OURS          3
 #define KEY_BYTES         (KEY_MAX / 8 + 1)
 
 static struct pollfd devices[MAX_OURS];
@@ -25,8 +25,7 @@ static bool has_bit(const unsigned char *bits, int code)
     return (bits[code / 8] & (1u << (code % 8))) != 0;
 }
 
-/* Keeps the device if it can send one of our three key codes. The event numbers change
- * between boots, so the devices are recognised by what they can send. */
+/* Event numbers change between boots, so devices are known by their key codes. */
 static bool is_ours(int fd)
 {
     unsigned char can_send[KEY_BYTES] = {0};
@@ -34,8 +33,7 @@ static bool is_ours(int fd)
 
     if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof can_send), can_send) < 0)
         return false;
-    /* evdev reports changes only. A PIR that is already high would never be reported,
-     * so its level is read once here. */
+    /* evdev reports only changes, so a PIR that is already high is read here. */
     if (has_bit(can_send, KEYCODE_PIR) && ioctl(fd, EVIOCGKEY(sizeof is_down), is_down) >= 0)
         pir_high_at_start = has_bit(is_down, KEYCODE_PIR);
     return has_bit(can_send, KEYCODE_KEY1) || has_bit(can_send, KEYCODE_KEY2) ||
@@ -67,7 +65,7 @@ int input_open(void)
     return 0;
 }
 
-/* Key releases, repeats and the SYN marker after every event are not events for us. */
+/* Key releases, repeats and SYN are ignored. */
 static bool to_event(const struct input_event *ev, event_t *out)
 {
     if (ev->type != EV_KEY)

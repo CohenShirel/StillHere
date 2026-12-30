@@ -1,11 +1,10 @@
-/* The per-frame log: one CSV line for every frame, up to a size limit. */
+/* The per-frame log: one CSV line for every frame. */
 #include "log.h"
 
 #include <errno.h>
 #include <stdio.h>
 
-/* The root file system of the board has about 120 MB. A line is about 40 bytes, so at
- * 7.8 frames per second this is roughly 8 hours of log. */
+/* About 8 hours of log. The root file system has only 120 MB. */
 #define LOG_MAX_BYTES (10L * 1024 * 1024)
 
 static FILE *file;
@@ -57,7 +56,7 @@ void log_frame(uint64_t now_ms, uint32_t frame_seq, int blobs, bool pir_active,
     }
     len = fprintf(file, "%llu,%u,%d,%d,%s,%d\n", (unsigned long long)now_ms, frame_seq, blobs,
                   pir_active ? 1 : 0, mode_name(shown->mode), shown->people);
-    /* Handed to the kernel after every line, so a crash of the app loses nothing. */
+    /* A crash of the app loses nothing. */
     if (len < 0 || fflush(file) != 0) {
         fprintf(stderr, "log: write failed, logging stopped\n");
         log_close();

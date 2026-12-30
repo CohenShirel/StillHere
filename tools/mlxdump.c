@@ -1,15 +1,5 @@
-/* Bring-up tool for the Pi: shows the thermal image as text, measures timing, records frames.
- *
- *   mlxdump [-s seconds] [-o file] [-q] [-t]
- *     -s  how long to run (default 30)
- *     -o  record every frame to this file (refuses to overwrite)
- *     -q  no picture, one line per frame
- *     -t  time the I2C read of one subpage (832 words) and exit
- *
- * Recording format, little endian:
- *   header  "SHRC", uint16 version, uint16 rows, uint16 cols, uint16 reserved
- *   frame   uint32 seq, uint64 t_ms, rows*cols float (°C), repeated until end of file
- */
+/* Shows, times and records thermal frames:
+ * mlxdump [-s seconds] [-o file] [-q: no picture] [-t: time the bus] */
 #include <errno.h>
 #include <signal.h>
 #include <stdint.h>
@@ -46,7 +36,7 @@ static uint64_t now_us(void)
     return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
 }
 
-/* How long the bus needs for one subpage. If it fits well inside 62.5 ms, 16 Hz is possible. */
+/* 16 Hz needs one subpage to fit well inside 62.5 ms. */
 static int time_bus_reads(void)
 {
     static uint16_t words[MLX90640_EEPROM_DUMP_NUM];
@@ -77,7 +67,7 @@ static int time_bus_reads(void)
 static FILE *record_open(const char *path)
 {
     uint16_t fields[4] = {REC_VERSION, FRAME_ROWS, FRAME_COLS, 0};
-    FILE *rec = fopen(path, "wbx"); /* x: fail if the file exists, so a trial is never lost */
+    FILE *rec = fopen(path, "wbx"); /* x: never overwrite a recording */
 
     if (rec == NULL) {
         fprintf(stderr, "mlxdump: %s: %s\n", path, strerror(errno));
@@ -101,7 +91,7 @@ static int record_frame(FILE *rec, const frame_t *f)
     return 0;
 }
 
-/* Data must be on the card before we say "saved": the next step may be pulling the power. */
+/* On the card before we say "saved": the power may be pulled next. */
 static int record_close(FILE *rec)
 {
     int failed = fflush(rec) != 0 || fsync(fileno(rec)) != 0;
@@ -113,8 +103,7 @@ static int record_close(FILE *rec)
     return 0;
 }
 
-/* One step of the ramp per 1 °C above the coldest pixel. Two characters per pixel, because
- * a terminal character is about twice as tall as it is wide. */
+/* Two characters per pixel, because terminal characters are tall. */
 static void print_picture(const frame_t *f, float min_c)
 {
     static const char ramp[] = " .:-=+*#%@";

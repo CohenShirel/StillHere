@@ -1,10 +1,10 @@
-/* A 5x7 pixel font: digits, capital letters and the few signs the screens need. */
+/* A 5x7 font: digits, capital letters and a few signs. */
 #include "font.h"
 
 #define FONT_FIRST '+'
 #define FONT_LAST  'Z'
 
-/* One byte per row, top row first. Bit 4 is the leftmost pixel of the row. */
+/* One byte per row. Bit 4 is the leftmost pixel. */
 static const uint8_t glyphs[FONT_LAST - FONT_FIRST + 1][FONT_H] = {
     ['+' - FONT_FIRST] = {0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00},
     ['-' - FONT_FIRST] = {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00},

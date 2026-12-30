@@ -1,4 +1,4 @@
-/* The state machine: one step function that turns sensor readings and the time into a mode. */
+/* Sensor readings and the time in, a mode out. */
 #include "state.h"
 
 #include <string.h>
@@ -24,10 +24,8 @@ static void start_calibration(state_t *st, uint64_t now_ms)
     st->shown.countdown_s = STATE_COUNTDOWN_MS / 1000;
 }
 
-/* EMPTY, MOTION and PEOPLE. The camera's count wins; the PIR alone means MOTION (FR-05);
- * with both quiet the last indication stays until the hold time has passed (FR-06, FR-07).
- * Any detection moves last_detect_ms, which is all that "restarts the timer" means (FR-08).
- * The warm-up and the calibration also end here, so EMPTY is never shown over a detection. */
+/* The camera's count wins, the PIR alone is MOTION (FR-05). With both quiet the last
+ * indication stays for the hold time (FR-06, FR-07, FR-08). */
 static void step_detecting(state_t *st, const state_inputs_t *in, uint64_t now_ms)
 {
     if (in->key1_pressed) {
@@ -68,7 +66,7 @@ static void step_calibrating(state_t *st, const state_inputs_t *in, uint64_t now
     } else if (elapsed_ms >= STATE_COUNTDOWN_MS) {
         st->shown.countdown_s = 0;
     } else {
-        /* Rounded up, so the screen shows 10 for the whole first second and never 0 early. */
+        /* Rounded up, so it starts at 10. */
         st->shown.countdown_s = (int)((STATE_COUNTDOWN_MS - elapsed_ms + 999) / 1000);
     }
 }
@@ -81,7 +79,7 @@ void state_step(state_t *st, const state_inputs_t *in, uint64_t now_ms)
     }
     switch (st->shown.mode) {
     case MODE_SENSOR_ERROR:
-        /* The camera may have lost power, so the full warm-up starts again from now. */
+        /* The camera may have lost power. */
         st->warm_until_ms = now_ms + STATE_WARMUP_MS;
         show(st, MODE_WARMING_UP);
         break;

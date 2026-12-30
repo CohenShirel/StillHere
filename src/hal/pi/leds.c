@@ -1,4 +1,4 @@
-/* The three-colour LED on three GPIO lines, through libgpiod v1. */
+/* The traffic light, through libgpiod v1. */
 #include "leds.h"
 
 #include <errno.h>
@@ -32,7 +32,7 @@ int leds_open(void)
     return 0;
 }
 
-/* All three lines are written in one call, so there is no moment with two LEDs on. */
+/* One call, so two LEDs are never on together. */
 int leds_set(led_color_t color)
 {
     int values[LED_COUNT] = {color == LED_RED, color == LED_YELLOW, color == LED_GREEN};
@@ -48,8 +48,7 @@ void leds_close(void)
 
     if (chip == NULL)
         return;
-    /* Fails only if the lines were never taken, and then there is nothing to turn off. */
     (void)gpiod_line_set_value_bulk(&lines, all_off);
-    gpiod_chip_close(chip); /* also releases the lines */
+    gpiod_chip_close(chip);
     chip = NULL;
 }

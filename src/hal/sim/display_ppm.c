@@ -1,4 +1,4 @@
-/* Simulated screen for the PC: every display_show() rewrites one PPM image file. */
+/* Simulated screen: a PPM image file. */
 #include "display.h"
 
 #include <errno.h>
@@ -12,7 +12,6 @@ int display_open(void)
     return 0;
 }
 
-/* PPM stores 8 bits per colour; RGB565 has 5, 6 and 5. */
 static void to_rgb888(const screen_t *screen, uint8_t *rgb)
 {
     for (int row = 0; row < SCREEN_H; row++) {
@@ -39,7 +38,7 @@ int display_show(const screen_t *screen)
              fwrite(rgb, 1, sizeof rgb, f) != sizeof rgb;
     if (fclose(f) != 0 || failed)
         return -EIO;
-    /* rename() replaces the file in one step, so a viewer never sees half an image. */
+    /* A viewer never sees half an image. */
     if (rename(PPM_TMP_PATH, PPM_PATH) != 0)
         return -EIO;
     return 0;
