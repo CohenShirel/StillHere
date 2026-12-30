@@ -156,6 +156,7 @@ On the Pi, 30–31.12.2026.
 
 | What | Target | Measured |
 |---|---|---|
+| Power on → `WARMING UP` on the screen, no network | under 60 s | 22 to 25 s (5 boots, stopwatch) |
 | An empty room stays `EMPTY` | at least 98 % of 10 minutes | 100 % of 1,063 s |
 | The last screen stays after the room goes quiet | 30 s | 30.5 s (one run) |
 | Complete thermal images read per second | | 7.8 |
