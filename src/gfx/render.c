@@ -124,7 +124,7 @@ void gfx_draw_status(screen_t *screen, const room_state_t *state)
 {
     led_color_t led = state_led(state->mode);
     /* White is hard to read on yellow. */
-    uint16_t ink = led == LED_YELLOW ? COLOR_BLACK : COLOR_WHITE;
+    uint16_t ink = (led == LED_YELLOW) ? COLOR_BLACK : COLOR_WHITE;
     const char *number = mode_number(state);
 
     fill_rect(screen, 0, 0, SCREEN_W, SCREEN_H, led_to_color(led));

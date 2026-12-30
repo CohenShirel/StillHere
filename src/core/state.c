@@ -32,7 +32,7 @@ static void step_detecting(state_t *st, const state_inputs_t *in, uint64_t now_m
         start_calibration(st, now_ms);
     } else if (in->people > 0) {
         show(st, MODE_PEOPLE);
-        st->shown.people = in->people < PEOPLE_MANY ? in->people : PEOPLE_MANY;
+        st->shown.people = (in->people < PEOPLE_MANY) ? in->people : PEOPLE_MANY;
         st->last_detect_ms = now_ms;
     } else if (in->pir_active) {
         show(st, MODE_MOTION);

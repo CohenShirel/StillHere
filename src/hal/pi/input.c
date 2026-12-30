@@ -71,7 +71,7 @@ static bool to_event(const struct input_event *ev, event_t *out)
     if (ev->type != EV_KEY)
         return false;
     if (ev->code == KEYCODE_PIR && ev->value != 2) {
-        *out = ev->value == 1 ? EVENT_PIR_ON : EVENT_PIR_OFF;
+        *out = (ev->value == 1) ? EVENT_PIR_ON : EVENT_PIR_OFF;
         return true;
     }
     if (ev->value != 1)

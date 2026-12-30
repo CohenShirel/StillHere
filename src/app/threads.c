@@ -136,7 +136,7 @@ static void *camera_thread(void *arg)
     while (!atomic_load(&stop_requested)) {
         atomic_fetch_add(&progress[THREAD_CAMERA], 1);
         if (!is_open) {
-            is_open = camera_open(camera_path, &lost_power) == 0;
+            is_open = (camera_open(camera_path, &lost_power) == 0);
             if (!is_open)
                 wait_before_retry();
         } else if (camera_read_frame(&frame, FRAME_TIMEOUT_MS) == 0) {
@@ -236,7 +236,7 @@ static void load_background(void)
 {
     int rc = calib_load(calib_path, &decision.background);
 
-    decision.has_background = rc == 0;
+    decision.has_background = (rc == 0);
     if (rc < 0 && rc != -ENOENT)
         fprintf(stderr, "calib: cannot use %s: %s\n", calib_path, strerror(-rc));
 }
@@ -286,7 +286,7 @@ static void *decision_thread(void *arg)
             apply_event(work.events[i], &in);
         if (work.new_frame)
             process_frame(&in);
-        in.camera_ok = now - work.last_frame_ms < CAMERA_DEAD_MS;
+        in.camera_ok = (now - work.last_frame_ms < CAMERA_DEAD_MS);
         in.camera_lost_power = work.camera_lost_power;
         in.has_background = decision.has_background;
         in.people = decision.filter.stable;
@@ -324,8 +324,10 @@ static bool same_picture(const view_t *a, const view_t *b)
     if (a->heatmap != b->heatmap || a->state.mode != b->state.mode ||
         a->state.people != b->state.people || a->state.countdown_s != b->state.countdown_s)
         return false;
-    /* The status screen does not show the frame. */
-    return !a->heatmap || a->frame.seq == b->frame.seq;
+    /* The status screen does not show the frame, so a new frame is no new picture there. */
+    if (!a->heatmap)
+        return true;
+    return a->frame.seq == b->frame.seq;
 }
 
 /* Runs without the lock: SPI takes tens of ms. */
