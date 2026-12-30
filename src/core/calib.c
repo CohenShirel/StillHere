@@ -90,10 +90,12 @@ static int sync_dir_of(const char *path)
 /* Temporary file, fsync, rename: a power cut leaves the old file or the new one. */
 int calib_save(const char *path, const background_t *background)
 {
-    struct calib_file file = {.magic = CALIB_MAGIC, .version = CALIB_VERSION};
+    struct calib_file file = {.version = CALIB_VERSION};
     char tmp_path[PATH_MAX_LEN];
     int rc;
 
+    /* Copied, not initialised: "SHCB" has a fifth byte, the zero at its end. */
+    memcpy(file.magic, CALIB_MAGIC, sizeof file.magic);
     if (snprintf(tmp_path, sizeof tmp_path, "%s.tmp", path) >= (int)sizeof tmp_path)
         return -ENAMETOOLONG;
     memcpy(file.t, background->t, sizeof file.t);
