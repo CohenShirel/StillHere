@@ -6,9 +6,9 @@
 
 #include "stillhere.h"
 
-#define STATE_HOLD_MS      30000 /* NFR-06 */
-#define STATE_COUNTDOWN_MS 10000 /* NFR-05 */
-#define STATE_WARMUP_MS    300000
+#define STATE_HOLD_MS      30000  /* NFR-06 */
+#define STATE_COUNTDOWN_MS 10000  /* NFR-05 */
+#define STATE_WARMUP_MS    300000 /* 5 minutes */
 
 typedef struct {
     bool camera_ok; /* false after 3 s without a valid frame */

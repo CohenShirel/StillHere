@@ -7,6 +7,7 @@
 #include "font.h"
 #include "state.h"
 
+/* 16 bits a pixel: 5 of red, 6 of green, 5 of blue. */
 #define RGB565(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
 
 #define COLOR_BLACK  RGB565(0, 0, 0)

@@ -201,7 +201,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: stillhere-supervisor [--watchdog <device>] <app> [args]\n");
         return 1;
     }
-    /* No SA_RESTART, so a signal interrupts poll(). */
+    /* The handler sets a flag. poll() and nanosleep() return early, so the loops see it. */
     sigaction(SIGTERM, &on_stop, NULL);
     sigaction(SIGINT, &on_stop, NULL);
     /* Dying on a closed ssh session would leave the watchdog armed. */

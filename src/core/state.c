@@ -1,4 +1,4 @@
-/* Sensor readings and the time in, a mode out. */
+/* The state machine: sensor readings and the time go in, the mode comes out. */
 #include "state.h"
 
 #include <string.h>
@@ -50,6 +50,7 @@ static void step_warming_up(state_t *st, const state_inputs_t *in, uint64_t now_
         show(st, MODE_PRESS_KEY1);
         return;
     }
+    /* The same step goes on to detecting, so EMPTY is never shown over a detection. */
     show(st, MODE_EMPTY);
     step_detecting(st, in, now_ms);
 }
@@ -121,5 +122,5 @@ led_color_t state_led(room_mode_t mode)
     case MODE_SENSOR_ERROR:
         return LED_RED;
     }
-    return LED_RED;
+    return LED_RED; /* not reached: no default, so the compiler reports a missing mode */
 }

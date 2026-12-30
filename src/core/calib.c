@@ -43,7 +43,7 @@ bool calib_add_frame(calib_t *calib, const frame_t *frame, background_t *out)
     return true;
 }
 
-/* A plain sum is enough to catch a file that was cut short or zeroed. */
+/* A plain sum catches changed bytes; a file of zeros passes it and fails on the magic. */
 static uint32_t checksum(const struct calib_file *file)
 {
     const uint8_t *bytes = (const uint8_t *)file;

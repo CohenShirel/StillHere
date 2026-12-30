@@ -4,7 +4,7 @@
 #include <errno.h>
 #include <stdio.h>
 
-/* About 8 hours of log. The root file system has only 120 MB. */
+/* About 13 hours of log at 7.8 lines a second. The root file system has only 120 MB. */
 #define LOG_MAX_BYTES (10L * 1024 * 1024)
 
 static FILE *file;
@@ -56,7 +56,7 @@ void log_frame(uint64_t now_ms, uint32_t frame_seq, int blobs, bool pir_active,
     }
     len = fprintf(file, "%llu,%u,%d,%d,%s,%d\n", (unsigned long long)now_ms, frame_seq, blobs,
                   pir_active ? 1 : 0, mode_name(shown->mode), shown->people);
-    /* A crash of the app loses nothing. */
+    /* Flushed after every line, so a crash of the app loses nothing. */
     if (len < 0 || fflush(file) != 0) {
         fprintf(stderr, "log: write failed, logging stopped\n");
         log_close();

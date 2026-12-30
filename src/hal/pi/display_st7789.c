@@ -15,7 +15,7 @@
 #include "pins.h"
 
 #define SPI_PATH     "/dev/spidev0.0"
-#define SPI_SPEED_HZ 16000000u /* a full screen takes about 58 ms */
+#define SPI_SPEED_HZ 16000000u /* a full screen takes about 60 ms */
 #define SPI_CHUNK    4096u     /* spidev's default limit */
 
 #define CMD_SLEEP_OUT    0x11
@@ -151,7 +151,7 @@ int display_open(void)
 
 int display_show(const screen_t *screen)
 {
-    /* 0 .. 239, two bytes each */
+    /* 0 to 239, two bytes each; the screen is square, so the rows get the same bytes. */
     static const uint8_t whole[4] = {0, 0, 0, SCREEN_W - 1};
     static uint8_t bytes[SCREEN_H * SCREEN_W * 2];
     uint8_t *next = bytes;
@@ -174,7 +174,7 @@ int display_show(const screen_t *screen)
     return rc;
 }
 
-/* A frozen last picture would look live. */
+/* The light goes off, because a frozen last picture would look live. */
 void display_close(void)
 {
     if (light_line != NULL)

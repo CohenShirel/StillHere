@@ -65,7 +65,7 @@ int input_open(void)
     return 0;
 }
 
-/* Key releases, repeats and SYN are ignored. */
+/* value: 0 released, 1 pressed, 2 repeat. Key releases, repeats and SYN give no event. */
 static bool to_event(const struct input_event *ev, event_t *out)
 {
     if (ev->type != EV_KEY)

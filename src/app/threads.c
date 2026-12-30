@@ -20,6 +20,7 @@
 #include "state.h"
 
 #define EVENT_QUEUE_SIZE 8
+/* main checks each second that every thread moved, so no single wait exceeds 500 ms. */
 #define WAKE_MS          250
 #define INPUT_TIMEOUT_MS 500
 #define FRAME_TIMEOUT_MS 500
@@ -35,7 +36,7 @@ typedef struct {
     detection_t people;
 } view_t;
 
-/* Only with the lock held. */
+/* Read and written only with the lock held. */
 static struct {
     pthread_mutex_t lock;
     pthread_cond_t work;   /* wakes the decision thread */
@@ -246,7 +247,7 @@ static void process_frame(state_inputs_t *in)
 
     decision.view.people.count = 0;
     if (!state_wants_background(&decision.state)) {
-        /* Drops a half-learned background. */
+        /* Not learning now, so a half-learned background is dropped. */
         calib_start(&decision.calib);
         if (decision.has_background) {
             detect_people(frame, &decision.background, &decision.view.people);
@@ -330,7 +331,7 @@ static bool same_picture(const view_t *a, const view_t *b)
 /* Runs without the lock: SPI takes tens of ms. */
 static void show_view(const view_t *view)
 {
-    static screen_t screen;
+    static screen_t screen; /* 115 KB, kept off the stack */
     int rc;
 
     if (view->heatmap)
@@ -394,7 +395,7 @@ static int init_shared(void)
     if (rc == 0)
         rc = pthread_mutex_init(&shared.lock, NULL);
     pthread_condattr_destroy(&attr);
-    /* The first frame also gets CAMERA_DEAD_MS. */
+    /* Counted from now, so the camera has 3 s to deliver its first frame. */
     shared.last_frame_ms = now_ms();
     return -rc;
 }

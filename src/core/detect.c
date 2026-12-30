@@ -1,4 +1,4 @@
-/* Frame minus the empty room, threshold, blobs, people. */
+/* Finds the people in a frame: what is warmer than the empty room, grouped into blobs. */
 #include "detect.h"
 
 #include <stdbool.h>
@@ -14,7 +14,7 @@
 /* Noise made blobs of 3 pixels at most. */
 #define MIN_BLOB_PIXELS 6
 
-/* half a second */
+/* About half a second at 7.8 images a second. */
 #define STABLE_FRAMES 4
 
 /* Not qsort(): it calls malloc for an array this size. */

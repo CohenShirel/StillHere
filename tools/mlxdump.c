@@ -110,7 +110,7 @@ static void print_picture(const frame_t *f, float min_c)
     static const char ramp[] = " .:-=+*#%@";
     const int top = (int)sizeof ramp - 2;
 
-    printf("\033[H");
+    printf("\033[H"); /* cursor to the top left */
     for (int row = 0; row < FRAME_ROWS; row++) {
         for (int col = 0; col < FRAME_COLS; col++) {
             int level = (int)(f->t[row][col] - min_c);
@@ -206,7 +206,7 @@ int main(int argc, char **argv)
         rc = -EIO;
     } else {
         if (!quiet)
-            printf("\033[2J");
+            printf("\033[2J"); /* clear the screen */
         rc = run(seconds, rec, quiet);
     }
     if (rec != NULL && record_close(rec) < 0)

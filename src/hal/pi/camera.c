@@ -29,7 +29,7 @@
 #define POLL_SLEEP_MS 5
 
 #define SUBPAGES_PER_IMAGE 2
-/* The first image is still measured at 2 Hz. Must stay below the supervisor's 3 s. */
+/* The first image is still measured at 2 Hz. The wait stays below the supervisor's 3 s. */
 #define FIRST_IMAGE_TIMEOUT_MS 1000
 
 #define PIXELS (FRAME_ROWS * FRAME_COLS)
@@ -55,7 +55,7 @@ static void sleep_ms(long ms)
     (void)nanosleep(&ts, NULL);
 }
 
-/* The EEPROM is read once and never written. */
+/* The factory calibration: read from the EEPROM at every open, never written. */
 static int load_calibration(void)
 {
     static uint16_t eeprom[MLX90640_EEPROM_DUMP_NUM];
