@@ -47,7 +47,7 @@ objs = $(patsubst %.c,build/$(1)/obj/%.o,$(2))
 all: host
 
 help:
-	@sed -n '3,18p' Makefile
+	@sed -n '1,4p' Makefile
 
 # PC
 HOST_BINS := $(strip $(if $(HAVE_APP),build/host/stillhere) $(if $(HAVE_SUP),build/host/stillhere-supervisor))
