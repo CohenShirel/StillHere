@@ -89,6 +89,16 @@ static void test_pixels_touching_diagonally_are_one_blob(void)
     TEST_ASSERT_EQUAL(8, found.blobs[0].size);
 }
 
+/* The last pixel of a row and the first pixel of the next row are not neighbours. */
+static void test_blobs_at_opposite_edges_are_two_people(void)
+{
+    put_rect(5, FRAME_COLS - 3, 6, 3, PERSON_C);
+    put_rect(11, 0, 6, 3, PERSON_C);
+    TEST_ASSERT_EQUAL(2, count_people());
+    TEST_ASSERT_EQUAL(FRAME_COLS - 1, found.blobs[0].right);
+    TEST_ASSERT_EQUAL(0, found.blobs[1].left);
+}
+
 /* Only pixels more than 2 °C above the room belong to a person's blob. */
 static void test_warmth_below_the_threshold_is_not_in_the_blob(void)
 {
@@ -172,6 +182,7 @@ int main(void)
     RUN_TEST(test_two_three_and_four_people);
     RUN_TEST(test_blob_smaller_than_a_person_is_ignored);
     RUN_TEST(test_pixels_touching_diagonally_are_one_blob);
+    RUN_TEST(test_blobs_at_opposite_edges_are_two_people);
     RUN_TEST(test_warmth_below_the_threshold_is_not_in_the_blob);
     RUN_TEST(test_a_lukewarm_chair_is_not_a_person);
     RUN_TEST(test_one_hot_pixel_makes_the_blob_a_person);

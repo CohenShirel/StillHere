@@ -124,6 +124,17 @@ static void test_key1_during_calibration_restarts_the_countdown(void)
     TEST_ASSERT_FALSE(state_wants_background(&st));
 }
 
+static void test_key1_while_learning_restarts_the_countdown(void)
+{
+    step_at(0);
+    press_key1_at(1000);
+    step_at(11000);
+    TEST_ASSERT_TRUE(state_wants_background(&st));
+    press_key1_at(12000);
+    TEST_ASSERT_EQUAL(10, st.shown.countdown_s);
+    TEST_ASSERT_FALSE(state_wants_background(&st));
+}
+
 static void test_learned_background_ends_calibration_in_empty(void)
 {
     step_at(0);
@@ -152,11 +163,15 @@ static void test_camera_count_is_shown(void)
     TEST_ASSERT_EQUAL(2, st.shown.people);
 }
 
-/* FR-02: four or more are shown as "3+". */
+/* FR-02: three is still a number; four or more are shown as "3+". */
 static void test_more_than_three_is_many(void)
 {
     step_at(0);
-    detect_at(100, 6, false);
+    detect_at(100, 3, false);
+    TEST_ASSERT_EQUAL(3, st.shown.people);
+    detect_at(200, 4, false);
+    TEST_ASSERT_EQUAL(PEOPLE_MANY, st.shown.people);
+    detect_at(300, 6, false);
     TEST_ASSERT_EQUAL(PEOPLE_MANY, st.shown.people);
 }
 
@@ -231,6 +246,15 @@ static void test_pir_detection_at_second_29_restarts_the_hold(void)
     TEST_ASSERT_EQUAL(MODE_EMPTY, step_at(59000));
 }
 
+/* FR-10: a person sitting still is seen by the camera alone, and the room is never EMPTY. */
+static void test_person_sitting_still_is_never_empty(void)
+{
+    step_at(0);
+    in.people = 1;
+    for (uint64_t now_ms = 250; now_ms <= 120000; now_ms += 250)
+        TEST_ASSERT_EQUAL(MODE_PEOPLE, step_at(now_ms));
+}
+
 static void test_empty_room_stays_empty(void)
 {
     step_at(0);
@@ -253,6 +277,20 @@ static void test_camera_failure_shows_sensor_error_from_any_mode(void)
     TEST_ASSERT_EQUAL(MODE_SENSOR_ERROR, step_at(200));
     press_key1_at(300);
     TEST_ASSERT_EQUAL(MODE_SENSOR_ERROR, st.shown.mode);
+}
+
+/* The half-learned background is dropped: the camera comes back to the saved one. */
+static void test_camera_failure_while_learning_ends_the_calibration(void)
+{
+    step_at(0);
+    press_key1_at(1000);
+    step_at(11000);
+    in.camera_ok = false;
+    TEST_ASSERT_EQUAL(MODE_SENSOR_ERROR, step_at(12000));
+    TEST_ASSERT_FALSE(state_wants_background(&st));
+    in.camera_ok = true;
+    TEST_ASSERT_EQUAL(MODE_EMPTY, step_at(20000));
+    TEST_ASSERT_FALSE(state_wants_background(&st));
 }
 
 static void test_camera_back_after_losing_power_warms_up_again(void)
@@ -321,6 +359,7 @@ int main(void)
     RUN_TEST(test_key1_starts_a_10_second_countdown);
     RUN_TEST(test_background_is_wanted_after_the_countdown);
     RUN_TEST(test_key1_during_calibration_restarts_the_countdown);
+    RUN_TEST(test_key1_while_learning_restarts_the_countdown);
     RUN_TEST(test_learned_background_ends_calibration_in_empty);
     RUN_TEST(test_calibration_ending_with_pir_active_shows_motion);
     RUN_TEST(test_camera_count_is_shown);
@@ -333,9 +372,11 @@ int main(void)
     RUN_TEST(test_motion_is_held_for_30_seconds);
     RUN_TEST(test_camera_detection_at_second_29_restarts_the_hold);
     RUN_TEST(test_pir_detection_at_second_29_restarts_the_hold);
+    RUN_TEST(test_person_sitting_still_is_never_empty);
     RUN_TEST(test_empty_room_stays_empty);
     RUN_TEST(test_key1_while_detecting_starts_a_new_calibration);
     RUN_TEST(test_camera_failure_shows_sensor_error_from_any_mode);
+    RUN_TEST(test_camera_failure_while_learning_ends_the_calibration);
     RUN_TEST(test_camera_back_after_losing_power_warms_up_again);
     RUN_TEST(test_camera_back_with_power_kept_skips_the_warm_up);
     RUN_TEST(test_camera_back_during_the_warm_up_finishes_it);

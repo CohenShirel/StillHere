@@ -135,6 +135,19 @@ static void test_one_changed_bit_is_refused(void)
     TEST_ASSERT_EQUAL(-EINVAL, calib_load(TEST_FILE, &loaded));
 }
 
+/* The checksum of a file of zeros is zero as well: the magic and the version refuse it. */
+static void test_file_of_zeros_is_refused(void)
+{
+    static const unsigned char zeros[FILE_SIZE] = {0};
+    background_t loaded;
+    FILE *f = fopen(TEST_FILE, "wb");
+
+    TEST_ASSERT_NOT_NULL(f);
+    TEST_ASSERT_EQUAL(FILE_SIZE, (long)fwrite(zeros, 1, sizeof zeros, f));
+    fclose(f);
+    TEST_ASSERT_EQUAL(-EINVAL, calib_load(TEST_FILE, &loaded));
+}
+
 /* A power cut during a save leaves a half-written .tmp file and the old file untouched. */
 static void test_power_cut_during_save_keeps_the_old_file(void)
 {
@@ -173,6 +186,7 @@ int main(void)
     RUN_TEST(test_no_file_is_reported_as_missing);
     RUN_TEST(test_file_cut_short_is_refused);
     RUN_TEST(test_one_changed_bit_is_refused);
+    RUN_TEST(test_file_of_zeros_is_refused);
     RUN_TEST(test_power_cut_during_save_keeps_the_old_file);
     RUN_TEST(test_save_to_a_missing_directory_fails);
     return UNITY_END();

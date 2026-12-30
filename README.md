@@ -143,7 +143,7 @@ patch is a new file. The patch is written by `tools/make-buildroot-patch.sh`, so
 The two libraries that are not ours are in [third_party](third_party/README.md), unchanged.
 
 ## Tests and checks
-- 56 unit tests of the logic and the drawing: `make test`. See [tests](tests/README.md).
+- 61 unit tests of the logic and the drawing: `make test`. See [tests](tests/README.md).
 - The same tests under AddressSanitizer and UBSan (`make asan`) and under ThreadSanitizer (`make tsan`), which
   also runs the whole app for 20 s with keys typed in.
 - `make check` (format check, build with `-Werror`, unit tests) runs before every commit, through a
