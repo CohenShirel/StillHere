@@ -42,6 +42,7 @@ static struct {
     pthread_cond_t redraw; /* wakes the display thread */
     frame_t frame;
     bool frame_is_new;
+    bool camera_lost_power;
     uint64_t last_frame_ms;
     event_t events[EVENT_QUEUE_SIZE];
     int event_count;
@@ -62,6 +63,7 @@ static struct {
 
 typedef struct {
     bool new_frame;
+    bool camera_lost_power;
     uint64_t last_frame_ms;
     event_t events[EVENT_QUEUE_SIZE];
     int event_count;
@@ -100,11 +102,13 @@ static void sleep_ms(long ms)
     nanosleep(&ts, NULL);
 }
 
-static void publish_frame(const frame_t *frame)
+static void publish_frame(const frame_t *frame, bool lost_power)
 {
     pthread_mutex_lock(&shared.lock);
     shared.frame = *frame;
     shared.frame_is_new = true;
+    if (lost_power)
+        shared.camera_lost_power = true;
     shared.last_frame_ms = now_ms();
     pthread_cond_signal(&shared.work);
     pthread_mutex_unlock(&shared.lock);
@@ -125,16 +129,18 @@ static void *camera_thread(void *arg)
 {
     static frame_t frame;
     bool is_open = false;
+    bool lost_power = false;
 
     (void)arg;
     while (!atomic_load(&stop_requested)) {
         atomic_fetch_add(&progress[THREAD_CAMERA], 1);
         if (!is_open) {
-            is_open = camera_open(camera_path) == 0;
+            is_open = camera_open(camera_path, &lost_power) == 0;
             if (!is_open)
                 wait_before_retry();
         } else if (camera_read_frame(&frame, FRAME_TIMEOUT_MS) == 0) {
-            publish_frame(&frame);
+            publish_frame(&frame, lost_power);
+            lost_power = false;
         } else {
             /* It may have lost power, so it is set up from the start. */
             camera_close();
@@ -186,6 +192,8 @@ static void take_work(work_t *work)
     if (work->new_frame)
         decision.view.frame = shared.frame;
     shared.frame_is_new = false;
+    work->camera_lost_power = shared.camera_lost_power;
+    shared.camera_lost_power = false;
     work->last_frame_ms = shared.last_frame_ms;
     work->event_count = shared.event_count;
     memcpy(work->events, shared.events, sizeof work->events);
@@ -278,6 +286,7 @@ static void *decision_thread(void *arg)
         if (work.new_frame)
             process_frame(&in);
         in.camera_ok = now - work.last_frame_ms < CAMERA_DEAD_MS;
+        in.camera_lost_power = work.camera_lost_power;
         in.has_background = decision.has_background;
         in.people = decision.filter.stable;
         in.pir_active = in.pir_active || decision.pir_active;

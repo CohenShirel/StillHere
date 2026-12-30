@@ -79,9 +79,10 @@ void state_step(state_t *st, const state_inputs_t *in, uint64_t now_ms)
     }
     switch (st->shown.mode) {
     case MODE_SENSOR_ERROR:
-        /* The camera may have lost power. */
-        st->warm_until_ms = now_ms + STATE_WARMUP_MS;
+        if (in->camera_lost_power)
+            st->warm_until_ms = now_ms + STATE_WARMUP_MS;
         show(st, MODE_WARMING_UP);
+        step_warming_up(st, in, now_ms);
         break;
     case MODE_WARMING_UP:
         step_warming_up(st, in, now_ms);

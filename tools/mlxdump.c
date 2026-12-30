@@ -2,6 +2,7 @@
  * mlxdump [-s seconds] [-o file] [-q: no picture] [-t: time the bus] */
 #include <errno.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -177,6 +178,7 @@ static int usage(void)
 
 int main(int argc, char **argv)
 {
+    bool lost_power = false; /* not used here */
     int seconds = DEFAULT_RUN_S, quiet = 0, timing_only = 0, opt, rc;
     const char *rec_path = NULL;
     FILE *rec = NULL;
@@ -196,7 +198,7 @@ int main(int argc, char **argv)
     if (seconds <= 0)
         return usage();
     signal(SIGINT, on_sigint);
-    if (camera_open(I2C_BUS) < 0)
+    if (camera_open(I2C_BUS, &lost_power) < 0)
         return EXIT_FAILURE;
     if (timing_only) {
         rc = time_bus_reads();

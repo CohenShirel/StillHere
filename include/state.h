@@ -12,6 +12,7 @@
 
 typedef struct {
     bool camera_ok; /* false after 3 s without a valid frame */
+    bool camera_lost_power;
     bool has_background;
     int people;
     bool pir_active;

@@ -48,12 +48,14 @@ static int check_header(void)
     return 0;
 }
 
-int camera_open(const char *path)
+int camera_open(const char *path, bool *lost_power)
 {
     next_seq = 0;
     prev_rec_ms = 0;
-    if (access(UNPLUG_FILE, F_OK) == 0)
+    if (access(UNPLUG_FILE, F_OK) == 0) {
+        *lost_power = true;
         return -EIO;
+    }
     if (path == NULL)
         return 0;
     recording = fopen(path, "rb");

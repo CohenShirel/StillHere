@@ -70,6 +70,18 @@ static int load_calibration(void)
     return 0;
 }
 
+/* After power-on the camera is back at 2 Hz, so 16 Hz means it stayed on. */
+static int check_power(bool *lost_power)
+{
+    int rate = MLX90640_GetRefreshRate(MLX_ADDR);
+
+    if (rate < 0)
+        return -EIO;
+    if (rate != MLX_REFRESH_16HZ)
+        *lost_power = true;
+    return 0;
+}
+
 /* Read back, because a lost write would go unnoticed. */
 static int configure(void)
 {
@@ -122,13 +134,15 @@ static int skip_first_image(void)
     return rc;
 }
 
-int camera_open(const char *path)
+int camera_open(const char *path, bool *lost_power)
 {
     int rc = mlx_i2c_open(path != NULL ? path : DEFAULT_BUS);
 
     if (rc < 0)
         return rc;
-    rc = load_calibration();
+    rc = check_power(lost_power);
+    if (rc == 0)
+        rc = load_calibration();
     if (rc == 0)
         rc = configure();
     if (rc == 0)

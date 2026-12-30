@@ -255,16 +255,36 @@ static void test_camera_failure_shows_sensor_error_from_any_mode(void)
     TEST_ASSERT_EQUAL(MODE_SENSOR_ERROR, st.shown.mode);
 }
 
-/* The camera may have lost power, so it warms up again from the moment it is back. */
-static void test_camera_back_warms_up_again_then_empty(void)
+static void test_camera_back_after_losing_power_warms_up_again(void)
 {
     step_at(0);
     in.camera_ok = false;
     step_at(1000);
     in.camera_ok = true;
+    in.camera_lost_power = true;
     TEST_ASSERT_EQUAL(MODE_WARMING_UP, step_at(5000));
+    in.camera_lost_power = false;
     TEST_ASSERT_EQUAL(MODE_WARMING_UP, step_at(5000 + STATE_WARMUP_MS - 1));
     TEST_ASSERT_EQUAL(MODE_EMPTY, step_at(5000 + STATE_WARMUP_MS));
+}
+
+static void test_camera_back_with_power_kept_skips_the_warm_up(void)
+{
+    step_at(0);
+    in.camera_ok = false;
+    step_at(1000);
+    in.camera_ok = true;
+    TEST_ASSERT_EQUAL(MODE_EMPTY, step_at(5000));
+}
+
+static void test_camera_back_during_the_warm_up_finishes_it(void)
+{
+    state_init(&st, 0, 60000);
+    in.camera_ok = false;
+    step_at(10000);
+    in.camera_ok = true;
+    TEST_ASSERT_EQUAL(MODE_WARMING_UP, step_at(20000));
+    TEST_ASSERT_EQUAL(MODE_EMPTY, step_at(60000));
 }
 
 static void test_camera_back_without_a_calibration_asks_for_key1(void)
@@ -274,8 +294,7 @@ static void test_camera_back_without_a_calibration_asks_for_key1(void)
     in.camera_ok = false;
     step_at(1000);
     in.camera_ok = true;
-    step_at(5000);
-    TEST_ASSERT_EQUAL(MODE_PRESS_KEY1, step_at(5000 + STATE_WARMUP_MS));
+    TEST_ASSERT_EQUAL(MODE_PRESS_KEY1, step_at(5000));
 }
 
 /* PDR slide 3: the LED colour of every mode. */
@@ -317,7 +336,9 @@ int main(void)
     RUN_TEST(test_empty_room_stays_empty);
     RUN_TEST(test_key1_while_detecting_starts_a_new_calibration);
     RUN_TEST(test_camera_failure_shows_sensor_error_from_any_mode);
-    RUN_TEST(test_camera_back_warms_up_again_then_empty);
+    RUN_TEST(test_camera_back_after_losing_power_warms_up_again);
+    RUN_TEST(test_camera_back_with_power_kept_skips_the_warm_up);
+    RUN_TEST(test_camera_back_during_the_warm_up_finishes_it);
     RUN_TEST(test_camera_back_without_a_calibration_asks_for_key1);
     RUN_TEST(test_led_colours);
     return UNITY_END();
