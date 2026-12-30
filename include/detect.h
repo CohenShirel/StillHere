@@ -9,7 +9,8 @@
 /* A group of touching warm pixels. The box is inclusive on all sides. */
 typedef struct {
     int top, left, bottom, right;
-    int size; /* number of pixels */
+    int size;     /* number of pixels */
+    float peak_c; /* the hottest pixel, in °C above the empty room */
 } blob_t;
 
 typedef struct {

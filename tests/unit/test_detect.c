@@ -89,12 +89,35 @@ static void test_pixels_touching_diagonally_are_one_blob(void)
     TEST_ASSERT_EQUAL(8, found.blobs[0].size);
 }
 
-static void test_warmth_below_the_threshold_is_ignored(void)
+/* Only pixels more than 2 °C above the room belong to a person's blob. */
+static void test_warmth_below_the_threshold_is_not_in_the_blob(void)
 {
-    put_rect(5, 10, 6, 3, ROOM_C + 1.5f);
+    put_rect(4, 9, 8, 5, ROOM_C + 1.5f);
     TEST_ASSERT_EQUAL(0, count_people());
-    put_rect(5, 10, 6, 3, ROOM_C + 2.5f);
+    put_rect(5, 10, 6, 3, PERSON_C);
     TEST_ASSERT_EQUAL(1, count_people());
+    TEST_ASSERT_EQUAL(18, found.blobs[0].size);
+}
+
+/* FR-07: a chair that is still lukewarm after someone left must not keep the room occupied. */
+static void test_a_lukewarm_chair_is_not_a_person(void)
+{
+    put_rect(5, 10, 6, 3, ROOM_C + 3.5f);
+    TEST_ASSERT_EQUAL(0, count_people());
+    put_rect(5, 20, 6, 3, PERSON_C);
+    TEST_ASSERT_EQUAL(1, count_people());
+    TEST_ASSERT_EQUAL(20, found.blobs[0].left);
+}
+
+/* Clothes are cooler than the face: one hot pixel is enough for the whole blob. */
+static void test_one_hot_pixel_makes_the_blob_a_person(void)
+{
+    put_rect(5, 10, 6, 3, ROOM_C + 2.5f);
+    TEST_ASSERT_EQUAL(0, count_people());
+    put_rect(5, 11, 1, 1, ROOM_C + 4.5f);
+    TEST_ASSERT_EQUAL(1, count_people());
+    TEST_ASSERT_EQUAL(18, found.blobs[0].size);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 4.5f, found.blobs[0].peak_c);
 }
 
 /* The whole room warmed by 3 °C since calibration: still nobody, and a person still counts. */
@@ -149,7 +172,9 @@ int main(void)
     RUN_TEST(test_two_three_and_four_people);
     RUN_TEST(test_blob_smaller_than_a_person_is_ignored);
     RUN_TEST(test_pixels_touching_diagonally_are_one_blob);
-    RUN_TEST(test_warmth_below_the_threshold_is_ignored);
+    RUN_TEST(test_warmth_below_the_threshold_is_not_in_the_blob);
+    RUN_TEST(test_a_lukewarm_chair_is_not_a_person);
+    RUN_TEST(test_one_hot_pixel_makes_the_blob_a_person);
     RUN_TEST(test_room_drift_is_not_a_person);
     RUN_TEST(test_a_colder_spot_is_not_a_person);
     RUN_TEST(test_more_blobs_than_the_list_holds);
