@@ -8,10 +8,10 @@
 /* 3.6 times the noise of one pixel (0.56 °C). */
 #define THRESHOLD_C 2.0f
 
-/* Lukewarm chairs peaked at about 3.4 °C, people at 4 m at 5.0 or more. */
+/* Lukewarm chairs peaked at 2.2 to 4.5 °C, most below 4; people at 4 m at 5.0 or more. */
 #define MIN_PEAK_C 4.0f
 
-/* Noise made blobs of 3 pixels at most. */
+/* Noise made blobs of 2 pixels at most (once 6); a person at 4 m covers about 35. */
 #define MIN_BLOB_PIXELS 6
 
 /* About half a second at 7.8 images a second. */
