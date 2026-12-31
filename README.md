@@ -6,6 +6,9 @@
 32×24 thermal camera and a PIR sensor, on a Raspberry Pi 5 running its own Buildroot Linux.
 No images are stored: only temperatures, processed on the device.
 
+The Buildroot changes are one patch, in a repository of its own:
+[stillhere-buildroot.patch](https://github.com/CohenShirel/StillHere-buildroot/blob/main/stillhere-buildroot.patch).
+
 ## Why
 A PIR motion sensor alone switches the lights off on someone reading quietly at a desk. StillHere adds a thermal
 camera that sees body heat, keeps the room "occupied" while a person sits still, and counts up to three people.
@@ -106,24 +109,31 @@ On the device itself nothing has to be run: `/etc/init.d/S99stillhere` starts th
 
 ## The Buildroot image and the patch
 The image is built with the Buildroot package that was handed out in the course, `rpi-buildroot-2026.08`
-(Buildroot 2026.08 with the course's Raspberry Pi 5 files). None of its files is changed. Everything StillHere
-adds is in [board](board/README.md), which Buildroot takes as an external tree (`BR2_EXTERNAL`):
+(Buildroot 2026.08 with the course's Raspberry Pi 5 files). The changes to it are one patch, kept in a
+repository of its own:
+**[stillhere-buildroot.patch](https://github.com/CohenShirel/StillHere-buildroot/blob/main/stillhere-buildroot.patch)**
+in [StillHere-buildroot](https://github.com/CohenShirel/StillHere-buildroot).
+
+The origin of the patch is that course package. It changes none of its files: it adds one directory,
+`stillhere/`, which Buildroot takes as an external tree (`BR2_EXTERNAL`):
 
 - `configs/stillhere_defconfig`: the course's `trn_raspberrypi5_defconfig`, plus the `stillhere` package, ssh,
   and our own `config.txt`
 - `config.txt`: I2C at 400 kHz, SPI, and the two keys and the PIR as `gpio-key` devices
-- `package/stillhere/`: builds this repository and installs the two programs, the list of kernel modules to
-  load, and the start script `/etc/init.d/S99stillhere`
+- `package/stillhere/`: downloads this repository at a fixed commit, builds it with `make pi`, and installs the
+  two programs, the list of kernel modules to load, and the start script `/etc/init.d/S99stillhere`
+
+This repository is the source code of that package.
 
 ```bash
 cd rpi-buildroot-2026.08
-make BR2_EXTERNAL=/path/to/StillHere/board stillhere_defconfig
+patch -p1 < /path/to/stillhere-buildroot.patch
+make BR2_EXTERNAL=$PWD/stillhere stillhere_defconfig
+make rpi-firmware-reinstall           # only in a tree that was built before
 make                                  # the image is output/images/sdcard.img
 ```
-
-**The patch.** [stillhere-buildroot.patch](stillhere-buildroot.patch) holds the same files as one patch.
-Its origin is the course's `rpi-buildroot-2026.08` package. Because that tree stays as it is, every file in the
-patch is a new file. The patch is written by `tools/make-buildroot-patch.sh`, so it always matches `board/`.
+Buildroot does not notice that the settings of a package changed. Without the fourth command, a tree that was
+already built keeps the old `config.txt` in the image, without I2C, SPI and the keys.
 
 ## Tools
 | Tool | Version | Used for |
@@ -181,14 +191,13 @@ src/app/         main, the four threads, the per-frame log
 src/supervisor/  restarts the app, feeds the watchdog
 include/         one header per module
 tests/unit/      the unit tests
-board/           the Buildroot external tree: defconfig, config.txt, the stillhere package
-tools/           the recorder for the camera, the set-up script, the patch script
+tools/           the recorder for the camera, the set-up script
 recordings/      the format of the camera recordings
 third_party/     the Melexis MLX90640 library (Apache-2.0) and Unity (MIT)
 ```
 Every directory has its own readme: [src](src/README.md) · [include](include/README.md) ·
-[tests](tests/README.md) · [board](board/README.md) · [tools](tools/README.md) ·
-[recordings](recordings/README.md) · [third_party](third_party/README.md) · [.githooks](.githooks/README.md) ·
+[tests](tests/README.md) · [tools](tools/README.md) · [recordings](recordings/README.md) ·
+[third_party](third_party/README.md) · [.githooks](.githooks/README.md) ·
 [.github/workflows](.github/workflows/README.md).
 
 ## About

@@ -6,7 +6,6 @@ Helper programs and scripts. None of them is part of the product image.
 |---|---|
 | `mlxdump.c` | Runs on the Pi. Shows the thermal picture in the terminal, measures how long a bus read takes, and records frames to a file. It was the first program that talked to the camera, and it made all the recordings. |
 | `setup-dev.sh` | One-time setup of a development machine: turns on the git hooks, checks that the needed tools are installed, creates `config.mk`. |
-| `make-buildroot-patch.sh` | Writes everything under `board/` as one patch, `stillhere-buildroot.patch` (see [board](../board/README.md)). |
 | `ci/build-libgpiod-arm64.sh` | Used only by the CI on GitHub: cross-builds libgpiod v1 for the Pi, because Ubuntu ships v2. |
 
 ## mlxdump
