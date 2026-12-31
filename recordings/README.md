@@ -1,7 +1,7 @@
 # recordings
 
 Recordings of the thermal camera, made on the Pi and replayed on the PC to tune and test the detection
-without the hardware. A recording holds only temperatures (24×32 numbers per frame), never an image.
+without the hardware. A recording holds only temperatures (24 rows × 32 columns per frame), never an image.
 
 The recordings themselves are not in git (they are large); this file describes their format.
 
@@ -28,6 +28,9 @@ mlxdump -s 30 -o p1_sit_2m5.bin
 # on the PC
 build/host/stillhere --replay recordings/p1_sit_2m5.bin --calib calib.bin
 ```
+
+The file name is an example: use a recording of your own. Without `--replay` the simulator shows an empty
+room at 22 °C.
 
 `mlxdump` is built with `make mlxdump` (see [tools](../tools/README.md)). The replay keeps the recorded
 timing and starts again at the end of the file.

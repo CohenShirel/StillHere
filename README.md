@@ -4,7 +4,7 @@
 
 **Knows the room isn't empty even when nobody moves.** Presence detection and people counting with a
 32×24 thermal camera and a PIR sensor, on a Raspberry Pi 5 running its own Buildroot Linux.
-No images are stored: only temperatures, processed on the device.
+The camera sees temperatures, not pictures, and everything is processed on the device.
 
 The Buildroot changes are one patch, in a repository of its own:
 [stillhere-buildroot.patch](https://github.com/CohenShirel/StillHere-buildroot/blob/main/stillhere-buildroot.patch).
@@ -21,7 +21,7 @@ camera that sees body heat, keeps the room "occupied" while a person sits still,
 - Shows the state on three LEDs: red, yellow and green.
 - Recovers by itself: a supervisor process restarts the app when it crashes or stops responding, and the
   hardware watchdog resets the board if the supervisor itself stops.
-- Starts by itself at power-on, from its own Buildroot image, with no network.
+- Starts by itself at power-on, from its own Buildroot image, and needs no network.
 
 | State | Screen | LED |
 |---|---|---|
@@ -85,14 +85,16 @@ More in [src](src/README.md) and [include](include/README.md).
 On a PC, without any hardware:
 ```bash
 make host                                             # build with the simulated hardware
-build/host/stillhere --calib calib.bin --run-for 60   # type 1 = KEY1, 2 = KEY2, p / o = PIR on / off, then Enter
+build/host/stillhere --calib calib.bin --run-for 60   # type 1 = KEY1, 2 = KEY2, p / o = PIR on / off, x = freeze the input thread, then Enter
 ```
 The picture of the screen is written to `screen.ppm` and the LED colour is printed. Without a recording the
 simulated camera shows an empty room; `--replay <file>` plays a [recording](recordings/README.md) from the device.
+`touch sim_camera_off` unplugs the simulated camera (`SENSOR ERROR`); deleting the file plugs it back,
+and the 5 minute warm-up starts again.
 
 For the Pi:
 ```bash
-cp config.mk.example config.mk    # once: set BR_OUTPUT to the output directory of the Buildroot tree
+cp config.mk.example config.mk    # once: set BR_OUTPUT (the output directory of the Buildroot tree) and PI_HOST
 make pi                           # cross-compile with the Buildroot toolchain
 make deploy                       # stop the running service and copy both programs to the Pi over ssh
 make run ARGS="--run-for 30"      # deploy, then run the app on the Pi for 30 s
@@ -174,12 +176,6 @@ On the Pi, 30–31.12.2026.
 | The app freezes (`kill -STOP`) → restarted | 3 s without a heartbeat | 3.4 s |
 | The supervisor freezes → the watchdog resets the board, and the app starts again by itself | 10 s | 9.7 s |
 | The camera stops answering → `SENSOR ERROR` | 3 s | 3.0 s; counting again 0.7 s after the bus came back |
-
-## Known limits
-- Two people who sit close enough to touch are counted as one.
-- A chair stays warm after someone sat on it for a few minutes, and can be counted as a person for a minute or
-  two after they got up.
-- Closer than 1.5 m, a raised hand can be counted as a second person.
 
 ## Project layout
 ```

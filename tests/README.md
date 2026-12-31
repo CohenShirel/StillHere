@@ -19,5 +19,5 @@ make tsan       # the same under ThreadSanitizer, then the whole app for 20 s wi
 make check      # format check + build with -Werror + make test (what the pre-commit hook runs)
 ```
 
-The tests of `state.c` were written before the code. The hardware layer (`src/hal/pi/`) cannot be tested on
-the PC; it is tested on the device.
+The threads in `src/app/` have no unit tests: `make tsan` runs them together for 20 s.
+The hardware layer (`src/hal/pi/`) and the supervisor are tested on the device.
