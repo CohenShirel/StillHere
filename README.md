@@ -170,10 +170,6 @@ On the Pi, 30–31.12.2026.
 - A chair stays warm after someone sat on it for a few minutes, and can be counted as a person for a minute or
   two after they got up.
 - Closer than 1.5 m, a raised hand can be counted as a second person.
-- When the app is restarted while the device stays on, the screen shows `EMPTY` for the first three images
-  (about 0.4 s) even if a person is in view: a count is shown only after four images agree.
-- After a camera fault, the count from before the fault is shown again. If that person left during the fault,
-  the count stays for the 30 s hold before `EMPTY`.
 
 ## Project layout
 ```
