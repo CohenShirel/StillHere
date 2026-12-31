@@ -15,8 +15,8 @@ camera that sees body heat, keeps the room "occupied" while a person sits still,
 
 ## What it does
 - Shows 1, 2, 3 or 3+ people on a 240×240 LCD. KEY2 switches to a live heat map with a box around each person.
-- Uses two sensors: the PIR for motion, the thermal camera for people who sit still. The room is `EMPTY` only
-  after both have been quiet for 30 s.
+- Uses two sensors: the PIR for motion, the thermal camera for people who sit still. When people leave, the
+  room becomes `EMPTY` after both sensors have been quiet for 30 s.
 - Learns the empty room when KEY1 is pressed. The result is saved to a file and loaded again after a power cut.
 - Shows the state on three LEDs: red, yellow and green.
 - Recovers by itself: a supervisor process restarts the app when it crashes or stops responding, and the
@@ -27,11 +27,11 @@ camera that sees body heat, keeps the room "occupied" while a person sits still,
 |---|---|---|
 | The camera is warming up (5 minutes from power-on) | `WARMING UP` | red |
 | No saved calibration | `PRESS KEY1` | red |
-| Calibrating, after KEY1 | `CALIBRATING 10` … `1` | red |
+| Calibrating, after KEY1 | `CALIBRATING 10` … `1`, then `CALIBRATING` while it learns (about 4 s) | red |
 | Empty room | `EMPTY` | yellow |
 | Only the PIR saw something | `MOTION` | green |
-| People counted | `1 PERSON`, `2 PEOPLE`, `3 PEOPLE`, `3+` | green |
-| 30 s after the last detection | the last screen stays | green |
+| People counted | `1 PERSON`, `2 PEOPLE`, `3 PEOPLE`, or `3+` for four or more | green |
+| The first 30 s after the last detection | the last screen stays | green |
 | The camera does not answer | `SENSOR ERROR` | red |
 
 ## Hardware
@@ -57,7 +57,7 @@ The project has no kernel code. It uses only drivers that come with the kernel.
                 └────────────▲────────────┘
                              │ pipe: one byte a second, only while all four threads keep moving
 ┌────────────────────────────┴─────────────────────────────────────┐
-│ stillhere (one process, four threads)                            │
+│ stillhere (one process: main and four worker threads)            │
 │                                                                  │
 │ camera thread ──frame───┐                                        │
 │                         ├──> decision thread ──view──> display   │
@@ -71,9 +71,9 @@ difference is removed first, so a room that warmed up as a whole does not look l
 pixel is at least 4 °C above the room. A new count is shown after it stayed the same for 4 frames, about half
 a second.
 
-**State machine.** One function in `src/core/state.c` takes the current state, the inputs and the time, and
-returns the new state. The time is a parameter, so the unit tests go through a 30 s hold or a 5 minute
-warm-up without waiting.
+**State machine.** One function, `state_step()` in `src/core/state.c`, takes the current state, the inputs and
+the time, and updates the state. The time is a parameter, so the unit tests go through a 30 s hold or a
+5 minute warm-up without waiting.
 
 **Hardware layer.** The camera, the keys and the PIR, the screen and the LEDs each sit behind a small header in
 `include/`. Every one has a real implementation for the Pi and a simulated one for the PC, and the Makefile
@@ -89,6 +89,7 @@ build/host/stillhere --calib calib.bin --run-for 60   # type 1 = KEY1, 2 = KEY2,
 ```
 The picture of the screen is written to `screen.ppm` and the LED colour is printed. Without a recording the
 simulated camera shows an empty room; `--replay <file>` plays a [recording](recordings/README.md) from the device.
+As on the device, the app shows `WARMING UP` and ignores KEY1 until Linux has been up for 5 minutes.
 `touch sim_camera_off` unplugs the simulated camera (`SENSOR ERROR`); deleting the file plugs it back,
 and the 5 minute warm-up starts again.
 
@@ -100,6 +101,7 @@ make deploy                       # stop the running service and copy both progr
 make run ARGS="--run-for 30"      # deploy, then run the app on the Pi for 30 s
 ```
 On the device itself nothing has to be run: `/etc/init.d/S99stillhere` starts the supervisor at boot.
+After `make deploy` the service stays stopped until the next boot, or until `/etc/init.d/S99stillhere start`.
 
 | Option of `stillhere` | Meaning |
 |---|---|
@@ -149,7 +151,7 @@ already built keeps the old `config.txt` in the image, without I2C, SPI and the 
 | AddressSanitizer, UBSan, ThreadSanitizer | part of gcc | memory errors, undefined behaviour, data races between the threads |
 | cppcheck | 2.18 on the PC, 2.13 on GitHub | static analysis |
 | clang-format | 20.1.8 | one code layout, checked before every commit |
-| git hooks and GitHub Actions | | the same checks before every commit and on every pull request |
+| git hooks and GitHub Actions | | `make check` before every commit of code, all the checks on every pull request |
 | dropbear | 2026.94 | ssh to the Pi, to copy a new build during development |
 
 The two libraries that are not ours are in [third_party](third_party/README.md), unchanged.
@@ -158,24 +160,24 @@ The two libraries that are not ours are in [third_party](third_party/README.md),
 - 61 unit tests of the logic and the drawing: `make test`. See [tests](tests/README.md).
 - The same tests under AddressSanitizer and UBSan (`make asan`) and under ThreadSanitizer (`make tsan`), which
   also runs the whole app for 20 s with keys typed in.
-- `make check` (format check, build with `-Werror`, unit tests) runs before every commit, through a
-  [git hook](.githooks/README.md).
+- `make check` (format check, build with `-Werror`, unit tests) runs before every commit that touches a `.c`,
+  `.h` or make file, through a [git hook](.githooks/README.md).
 - GitHub runs all of it again for every pull request, with cppcheck and a cross-build for the Pi.
   See [.github/workflows](.github/workflows/README.md).
 
 ## Measured on the device
-On the Pi, 30–31.12.2026.
+On the Pi, 30–31.12.2026. One run each, unless the row says otherwise.
 
 | What | Target | Measured |
 |---|---|---|
 | Power on → `WARMING UP` on the screen, no network | under 60 s | 22 to 25 s (5 boots, stopwatch) |
 | An empty room stays `EMPTY` | at least 98 % of 10 minutes | 100 % of 1,063 s |
-| The last screen stays after the room goes quiet | 30 s | 30.5 s (one run) |
+| The last screen stays after the last detection | 30 s | 30.1 s |
 | Complete thermal images read per second | | 7.8 |
-| The app is killed (`kill -9`) → running again | | 1.1 s and 1.2 s |
+| The app is killed (`kill -9`) → running again | | 1.1 s and 1.2 s (two runs) |
 | The app freezes (`kill -STOP`) → restarted | 3 s without a heartbeat | 3.4 s |
-| The supervisor freezes → the watchdog resets the board, and the app starts again by itself | 10 s | 9.7 s |
-| The camera stops answering → `SENSOR ERROR` | 3 s | 3.0 s; counting again 0.7 s after the bus came back |
+| The supervisor freezes → the watchdog resets the board | 10 s | 9.7 s; after the boot the app starts by itself |
+| The camera stops answering (simulated in software) → `SENSOR ERROR` | 3 s | 3.0 s; detecting again 0.7 s after the bus came back |
 
 ## Project layout
 ```
@@ -191,7 +193,7 @@ tools/           the recorder for the camera, the set-up script
 recordings/      the format of the camera recordings
 third_party/     the Melexis MLX90640 library (Apache-2.0) and Unity (MIT)
 ```
-Every directory has its own readme: [src](src/README.md) · [include](include/README.md) ·
+Every top-level directory has a readme: [src](src/README.md) · [include](include/README.md) ·
 [tests](tests/README.md) · [tools](tools/README.md) · [recordings](recordings/README.md) ·
 [third_party](third_party/README.md) · [.githooks](.githooks/README.md) ·
 [.github/workflows](.github/workflows/README.md).

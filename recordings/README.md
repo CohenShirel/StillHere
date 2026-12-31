@@ -22,8 +22,8 @@ One frame is 3084 bytes, so 30 s at about 7.8 frames a second is about 725 KB.
 ## Recording and replaying
 
 ```bash
-# on the Pi (the app must not be running: only one program can read the camera)
-mlxdump -s 30 -o p1_sit_2m5.bin
+# on the Pi. Stop the app first: two programs that read the camera take frames from each other
+/root/mlxdump -s 30 -o p1_sit_2m5.bin
 
 # on the PC
 build/host/stillhere --replay recordings/p1_sit_2m5.bin --calib calib.bin
@@ -33,4 +33,4 @@ The file name is an example: use a recording of your own. Without `--replay` the
 room at 22 °C.
 
 `mlxdump` is built with `make mlxdump` (see [tools](../tools/README.md)). The replay keeps the recorded
-timing and starts again at the end of the file.
+timing, except gaps of a second or more, and starts again at the end of the file.
