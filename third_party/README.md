@@ -1,7 +1,7 @@
 # third_party
 
 Code that is **not ours**. Never edit these files — if a change is needed, wrap it in our own code.
-`make format`, `cppcheck` and the review agents skip this folder.
+`make format` and `cppcheck` skip this folder.
 
 | Folder | What | Version | License | Why we use it |
 |---|---|---|---|---|
